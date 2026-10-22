@@ -13,7 +13,7 @@ type Props = {
 export function View({ ref, style, children }: Props) {
   return (
     <NativeView
-      style={[style, { pointerEvents: 'box-none' }]}
+      style={[{ pointerEvents: 'box-none' }, style]}
       // @ts-expect-error: the ref type covers the div on Web too, but union produces type error
       ref={ref}
     >

@@ -8,6 +8,11 @@ export { LinkingContext } from './LinkingContext';
 export { LocaleDirContext } from './LocaleDirContext';
 export { LayoutRegionView as UNSTABLE_LayoutRegionView } from './native/LayoutRegionView';
 export {
+  isLiquidGlassSupported as UNSTABLE_isLiquidGlassSupported,
+  LiquidGlassContainerView as UNSTABLE_LiquidGlassContainerView,
+  LiquidGlassView as UNSTABLE_LiquidGlassView,
+} from './native/LiquidGlass';
+export {
   MaterialSymbol,
   type MaterialSymbolProps,
 } from './native/MaterialSymbol';
@@ -16,6 +21,8 @@ export { SFSymbol, type SFSymbolProps } from './native/SFSymbol';
 export type {
   LayoutRegionInsetsChangeEvent,
   LayoutRegionViewProps,
+  LiquidGlassContainerViewProps,
+  LiquidGlassViewProps,
   ReservedRegion,
   ReservedRegionsChangeEvent,
   ReservedRegionsViewProps,

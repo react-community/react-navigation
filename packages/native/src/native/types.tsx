@@ -3,6 +3,7 @@ import type {
   ColorValue,
   HostInstance,
   NativeSyntheticEvent,
+  StyleProp,
   ViewStyle,
 } from 'react-native';
 
@@ -655,6 +656,60 @@ export type LayoutRegionViewProps = (
   style?: (React.CSSProperties & ViewStyle) | undefined;
   /**
    * Content to lay out inside the region.
+   */
+  children?: React.ReactNode;
+  /**
+   * Ref to the underlying native view or DOM element.
+   */
+  ref?: React.Ref<HostInstance | HTMLDivElement> | undefined;
+};
+
+export type LiquidGlassViewProps = {
+  /**
+   * Whether it reacts to touch and pointer interactions.
+   *
+   * @default false
+   */
+  interactive?: boolean | undefined;
+  /**
+   * Color scheme used for the glass and its content.
+   *
+   * @default 'system'
+   */
+  colorScheme?: 'light' | 'dark' | 'system' | undefined;
+  /**
+   * Style object for the view.
+   */
+  style?: StyleProp<ViewStyle> | undefined;
+  /**
+   * Content to render inside the glass.
+   */
+  children?: React.ReactNode;
+  /**
+   * Ref to the underlying native view or DOM element.
+   */
+  ref?: React.Ref<HostInstance | HTMLDivElement> | undefined;
+};
+
+export type LiquidGlassContainerViewProps = {
+  /**
+   * Distance between glass views at which they start to merge.
+   *
+   * @default 0
+   */
+  spacing?: number | undefined;
+  /**
+   * Whether the element is exposed to an accessibility API.
+   *
+   * @default false
+   */
+  'aria-hidden'?: boolean | undefined;
+  /**
+   * Style object for the view.
+   */
+  style?: StyleProp<ViewStyle> | undefined;
+  /**
+   * Glass views to render inside the container.
    */
   children?: React.ReactNode;
   /**

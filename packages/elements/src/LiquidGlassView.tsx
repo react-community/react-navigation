@@ -1,24 +1,24 @@
-import type {
-  LiquidGlassContainerViewProps,
+import {
+  type LiquidGlassContainerViewProps,
+  type LiquidGlassViewProps,
+  UNSTABLE_isLiquidGlassSupported as isLiquidGlassSupported,
+  UNSTABLE_LiquidGlassContainerView as LiquidGlassContainerView,
+  UNSTABLE_LiquidGlassView as LiquidGlassView,
+} from '@react-navigation/native';
+import { Animated, type View } from 'react-native';
+
+export const AnimatedLiquidGlassView: Animated.AnimatedComponent<
   LiquidGlassViewProps,
-} from '@callstack/liquid-glass';
-import { Animated, View } from 'react-native';
+  React.ComponentRef<typeof View>
+> = isLiquidGlassSupported
+  ? Animated.createAnimatedComponent(LiquidGlassView)
+  : Animated.View;
 
-type AnimatedLiquidGlassViewProps =
-  Animated.AnimatedProps<LiquidGlassViewProps>;
+export const AnimatedLiquidGlassContainerView: Animated.AnimatedComponent<
+  LiquidGlassContainerViewProps,
+  React.ComponentRef<typeof View>
+> = isLiquidGlassSupported
+  ? Animated.createAnimatedComponent(LiquidGlassContainerView)
+  : Animated.View;
 
-type AnimatedLiquidGlassContainerViewProps =
-  Animated.AnimatedProps<LiquidGlassContainerViewProps>;
-
-export const LiquidGlassView: React.ComponentType<LiquidGlassViewProps> = View;
-
-export const LiquidGlassContainerView: React.ComponentType<LiquidGlassContainerViewProps> =
-  View;
-
-export const AnimatedLiquidGlassView: React.ComponentType<AnimatedLiquidGlassViewProps> =
-  Animated.View;
-
-export const AnimatedLiquidGlassContainerView: React.ComponentType<AnimatedLiquidGlassContainerViewProps> =
-  Animated.View;
-
-export const isLiquidGlassSupported = false;
+export { isLiquidGlassSupported };
