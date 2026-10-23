@@ -19,7 +19,7 @@ name: Showcase - Bottom Tabs
 - assertVisible:
     text: 'Luna Echo'
 - tapOn:
-    text: '.*For You.*'
+    text: 'For You'
 - assertVisible:
     text: 'For You'
     selected: true
@@ -33,14 +33,14 @@ name: Showcase - Bottom Tabs
 - assertVisible:
     text: 'Amber Field'
 - tapOn:
-    text: 'Radio'
+    text: '.*Radio.*'
 - assertVisible:
     text: 'Velvet FM'
 - assertVisible:
     text: 'Radio'
     selected: true
 - tapOn:
-    text: '.*For You.*'
+    text: 'For You'
 - assertVisible:
     text: 'For You'
     selected: true
