@@ -4306,6 +4306,69 @@ test('matches a custom param regex against a single path segment', () => {
   });
 });
 
+test("doesn't add params of a screen with the same name to a navigator", () => {
+  const config = {
+    screens: {
+      Settings: {
+        path: 'settings',
+        screens: {
+          Settings: ':section',
+          Other: ':section/:item',
+        },
+      },
+    },
+  };
+
+  expect(getStateFromPath<object>('/settings/a/b', config)).toEqual({
+    routes: [
+      {
+        name: 'Settings',
+        state: {
+          routes: [
+            {
+              name: 'Other',
+              params: { section: 'a', item: 'b' },
+              path: '/settings/a/b',
+            },
+          ],
+        },
+      },
+    ],
+  });
+
+  const tabsConfig = {
+    screens: {
+      Profile: {
+        screens: {
+          Details: 'user/:id/details',
+        },
+      },
+      Tabs: {
+        screens: {
+          Profile: 'user/:id',
+        },
+      },
+    },
+  };
+
+  expect(getStateFromPath<object>('/user/1/details', tabsConfig)).toEqual({
+    routes: [
+      {
+        name: 'Profile',
+        state: {
+          routes: [
+            {
+              name: 'Details',
+              params: { id: '1' },
+              path: '/user/1/details',
+            },
+          ],
+        },
+      },
+    ],
+  });
+});
+
 test('handles alias for paths', () => {
   const config = {
     screens: {
