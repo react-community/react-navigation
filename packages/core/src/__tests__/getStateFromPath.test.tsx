@@ -3274,6 +3274,160 @@ test('matches percent-encoded root path prefix', () => {
   expect(getStateFromPath<object>('/other/foo', config)).toBeUndefined();
 });
 
+test('parses query params when inserting a nested initial route', () => {
+  const path = '/root/details/42?sort=latest';
+  const config = {
+    screens: {
+      Root: {
+        path: 'root',
+        initialRouteName: 'Home',
+        screens: {
+          Home: 'home',
+          Details: {
+            path: 'details/:id',
+            parse: {
+              id: Number,
+              sort: (value: string) => value.toUpperCase(),
+            },
+          },
+        },
+      },
+    },
+  };
+
+  expect(getStateFromPath<object>(path, config)).toEqual({
+    routes: [
+      {
+        name: 'Root',
+        state: {
+          index: 1,
+          routes: [
+            { name: 'Home' },
+            {
+              name: 'Details',
+              params: { id: 42, sort: 'LATEST' },
+              path,
+            },
+          ],
+        },
+      },
+    ],
+  });
+});
+
+test("doesn't overwrite path param with same-named query param", () => {
+  const config: Parameters<typeof getStateFromPath>[1] = {
+    screens: {
+      Foo: {
+        path: 'foo/:id',
+      },
+    },
+  };
+
+  expect(getStateFromPath<object>('foo/42?id=7&query=test', config)).toEqual({
+    routes: [
+      {
+        name: 'Foo',
+        params: { id: '42', query: 'test' },
+        path: 'foo/42?id=7&query=test',
+      },
+    ],
+  });
+});
+
+test("doesn't use same-named query param when optional path param is missing with function parser", () => {
+  const config: Parameters<typeof getStateFromPath>[1] = {
+    screens: {
+      Foo: {
+        path: 'foo/:query?',
+        parse: {
+          query: (value: string) => value.toUpperCase(),
+        },
+      },
+    },
+  };
+
+  expect(getStateFromPath<object>('foo?query=test', config)).toEqual({
+    routes: [
+      {
+        name: 'Foo',
+        params: { query: undefined },
+        path: 'foo?query=test',
+      },
+    ],
+  });
+});
+
+test('keeps params object when optional path param is missing with optional function query parser', () => {
+  const config: Parameters<typeof getStateFromPath>[1] = {
+    screens: {
+      Foo: {
+        path: 'foo/:id?',
+        parse: {
+          query: (value: string) => value.toUpperCase(),
+        },
+      },
+    },
+  };
+
+  expect(getStateFromPath<object>('foo', config)).toEqual({
+    routes: [
+      {
+        name: 'Foo',
+        params: { id: undefined },
+        path: 'foo',
+      },
+    ],
+  });
+
+  expect(getStateFromPath<object>('foo?query=test', config)).toEqual({
+    routes: [
+      {
+        name: 'Foo',
+        params: { id: undefined, query: 'TEST' },
+        path: 'foo?query=test',
+      },
+    ],
+  });
+});
+
+test('treats function query parser as optional when query param is missing', () => {
+  const config: Parameters<typeof getStateFromPath>[1] = {
+    screens: {
+      Foo: {
+        path: 'foo/:id(\\d+)',
+        parse: {
+          id: Number,
+          query: (value: string) => value.toUpperCase(),
+        },
+      },
+      Bar: {
+        path: 'foo/:slug',
+      },
+    },
+  };
+
+  expect(getStateFromPath<object>('foo/42', config)).toEqual({
+    routes: [
+      {
+        name: 'Foo',
+        params: { id: 42 },
+        path: 'foo/42',
+      },
+    ],
+  });
+
+  expect(getStateFromPath<object>('foo/42?query=test', config)).toEqual({
+    routes: [
+      {
+        name: 'Foo',
+        params: { id: 42, query: 'TEST' },
+        path: 'foo/42?query=test',
+      },
+    ],
+  });
+});
+
 test('strips nested navigation query params for routes with nested screens', () => {
   const config = {
     screens: {

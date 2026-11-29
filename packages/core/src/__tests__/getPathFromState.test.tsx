@@ -2060,6 +2060,24 @@ test('matches wildcard patterns at nested level with exact', () => {
   ).toBe('/404');
 });
 
+test('throws when a screen sets exact without a path', () => {
+  const state = {
+    routes: [{ name: 'Foo' }],
+  };
+
+  const config = {
+    screens: {
+      Foo: {
+        exact: true,
+      },
+    },
+  };
+
+  expect(() => getPathFromState<object>(state, config)).toThrow(
+    "A 'path' needs to be specified when specifying 'exact: true'."
+  );
+});
+
 test('tries to match wildcard patterns at the end', () => {
   const path = '/bar/42/test';
   const config = {
