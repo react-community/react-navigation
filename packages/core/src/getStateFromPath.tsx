@@ -33,7 +33,7 @@ type RouteConfig = {
   regex?: RegExp | undefined;
   pattern: string;
   segments: string[];
-  segmentRanks: number[];
+  parts: RoutePatternPart[];
   params: {
     screen: string;
     name: string;
@@ -344,31 +344,27 @@ export function getStateFromPath<ParamList extends {}>(
     return undefined;
   }
 
-  // We match the whole path against the regex instead of segments
-  // This makes sure matches such as wildcard will catch any unmatched routes, even if nested
-  const firstRawSegment = remaining.split('/')[0];
-
-  let firstDecodedSegment: string | undefined;
-
-  try {
-    firstDecodedSegment =
-      firstRawSegment != null ? decodeURIComponent(firstRawSegment) : undefined;
-  } catch {
-    firstDecodedSegment = undefined;
-  }
+  // We decode the segments once here instead of once per config
+  // A malformed segment becomes `null`, since it can't match a static segment without a literal `%`
+  const decodedSegments = remaining
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => {
+      try {
+        return decodeURIComponent(segment);
+      } catch {
+        return null;
+      }
+    });
 
   for (const config of configs) {
     // Regex matching is expensive, so skip configs that can't match this path.
-    if (
-      !canMatchFirstSegment(
-        config.segments[0],
-        firstDecodedSegment,
-        firstRawSegment
-      )
-    ) {
+    if (!canMatchStaticSegments(config.parts, decodedSegments)) {
       continue;
     }
 
+    // We match the whole path against the regex instead of segments
+    // This makes sure matches such as wildcard will catch any unmatched routes, even if nested
     const routes = matchAgainstConfig(remaining, config, configsByScreen);
 
     if (routes === undefined) {
@@ -407,24 +403,36 @@ export function getStateFromPath<ParamList extends {}>(
   return undefined;
 }
 
-const canMatchFirstSegment = (
-  configSegment: string | undefined,
-  decodedSegment: string | undefined,
-  rawSegment: string | undefined
+const canMatchStaticSegments = (
+  parts: RoutePatternPart[],
+  decodedSegments: (string | null)[]
 ) => {
-  if (decodedSegment === undefined) {
-    return true;
+  for (const [i, part] of parts.entries()) {
+    if (
+      part.type === 'param' &&
+      !part.optional &&
+      !part.repeat &&
+      !part.pattern
+    ) {
+      continue;
+    }
+
+    // We stop comparing at the first part where the number of path segments can vary:
+    // - wildcards, and optional or repeated params
+    // - params with a custom regex, since the regex can contain `/`
+    // - static text with `/`, such as `:(a/b)`
+    if (part.type !== 'static' || part.segment.includes('/')) {
+      return true;
+    }
+
+    // We don't compare segments that contain a literal `%`,
+    // since their regex can match paths that don't decode to the same text
+    if (!part.segment.includes('%') && part.segment !== decodedSegments[i]) {
+      return false;
+    }
   }
 
-  if (configSegment === undefined) {
-    return false;
-  }
-
-  if (configSegment === '*' || configSegment.startsWith(':')) {
-    return true;
-  }
-
-  return configSegment === decodedSegment || configSegment === rawSegment;
+  return parts.length === decodedSegments.length;
 };
 
 /**
@@ -565,7 +573,7 @@ function getSortedNormalizedConfigs(
     }
 
     for (let i = 0; i < Math.max(a.segments.length, b.segments.length); i++) {
-      const rank = (a.segmentRanks[i] ?? 5) - (b.segmentRanks[i] ?? 5);
+      const rank = (a.parts[i]?.rank ?? 5) - (b.parts[i]?.rank ?? 5);
 
       if (rank !== 0) {
         return rank;
@@ -950,7 +958,6 @@ const createConfigItem = (
   let regex: RegExp | undefined;
 
   const segments: string[] = [];
-  const segmentRanks: number[] = [];
   const params: RouteConfig['params'] = [];
   const pathParamNames = new Set<string>();
 
@@ -960,7 +967,6 @@ const createConfigItem = (
 
     for (const part of parts) {
       segments.push(part.segment);
-      segmentRanks.push(part.rank);
 
       if (part.type === 'param') {
         // A custom regex may not match the percent-encoded form of the value
@@ -1017,7 +1023,7 @@ const createConfigItem = (
     regex,
     pattern,
     segments,
-    segmentRanks,
+    parts,
     params,
     routeNames,
     parse,
