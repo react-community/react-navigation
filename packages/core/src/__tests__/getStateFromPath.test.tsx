@@ -2703,6 +2703,48 @@ test('reports equally nested conflicting screens in configuration order', () => 
   );
 });
 
+test('throws for a param without a name', () => {
+  expect(() =>
+    getStateFromPath<object>('/base', {
+      screens: {
+        Foo: 'base/:(a/b)/end',
+      },
+    })
+  ).toThrow("Encountered ':' without a param name in path: base/:(a/b)/end");
+
+  expect(() =>
+    getStateFromPath<object>('/base', {
+      screens: {
+        Foo: 'base/:',
+      },
+    })
+  ).toThrow("Encountered ':' without a param name in path: base/:");
+
+  expect(() =>
+    getStateFromPath<object>('/base', {
+      screens: {
+        Foo: 'base/:?',
+      },
+    })
+  ).toThrow("Encountered ':' without a param name in path: base/:?");
+
+  expect(() =>
+    getStateFromPath<object>('/base', {
+      screens: {
+        Foo: 'base/:*',
+      },
+    })
+  ).toThrow("Encountered ':' without a param name in path: base/:*");
+
+  expect(() =>
+    getStateFromPath<object>('/base', {
+      screens: {
+        Foo: 'base/:+',
+      },
+    })
+  ).toThrow("Encountered ':' without a param name in path: base/:+");
+});
+
 test('correctly applies initialRouteName for config with similar route names', () => {
   const path = '/weekly-earnings';
 
@@ -3647,25 +3689,44 @@ test('parses paths with a literal percent sign in a static segment', () => {
     screens: {
       Foo: 'a%41',
       Bar: '100%',
+      Baz: 'aA',
+      Qux: 'b%4a',
     },
   };
-
-  expect(getStateFromPath<object>('/a%41', config)).toEqual({
-    routes: [{ name: 'Foo', path: '/a%41' }],
-  });
 
   expect(getStateFromPath<object>('/a%2541', config)).toEqual({
     routes: [{ name: 'Foo', path: '/a%2541' }],
   });
 
+  expect(getStateFromPath<object>('/a%41', config)).toEqual({
+    routes: [{ name: 'Baz', path: '/a%41' }],
+  });
+
   expect(getStateFromPath<object>('/%61%41', config)).toEqual({
-    routes: [{ name: 'Foo', path: '/%61%41' }],
+    routes: [{ name: 'Baz', path: '/%61%41' }],
   });
 
   expect(getStateFromPath<object>('/a%42', config)).toBeUndefined();
 
   expect(getStateFromPath<object>('/100%', config)).toEqual({
     routes: [{ name: 'Bar', path: '/100%' }],
+  });
+
+  expect(getStateFromPath<object>('/100%25', config)).toEqual({
+    routes: [{ name: 'Bar', path: '/100%25' }],
+  });
+
+  expect(getStateFromPath<object>('/b%254a', config)).toEqual({
+    routes: [{ name: 'Qux', path: '/b%254a' }],
+  });
+
+  expect(getStateFromPath<object>('/b%4a', config)).toBeUndefined();
+
+  const path = getPathFromState<object>({ routes: [{ name: 'Foo' }] }, config);
+
+  expect(path).toBe('/a%2541');
+  expect(getStateFromPath<object>(path, config)).toEqual({
+    routes: [{ name: 'Foo', path: '/a%2541' }],
   });
 });
 
@@ -4185,6 +4246,64 @@ test("regexp pattern doesn't match slash", () => {
   expect(getStateFromPath<object>('foo/bar/baz', config)).toBeUndefined();
 
   expect(getStateFromPath<object>('foo/bar/baz/qux', config)).toBeUndefined();
+});
+
+test('matches a custom param regex against a single path segment', () => {
+  const config = {
+    screens: {
+      Files: 'files/:path(.+)',
+      Pair: 'pair/:first(.+)/:rest+',
+      Letters: 'letters/:value([a-z/]+)',
+      Segments: 'letters/:first/:second',
+      Name: 'name/:id(\\d+)/:name',
+      Pairs: 'pairs/:parts([a-z]+/[a-z]+)+',
+      Parts: 'parts/:parts(a/b)+',
+    },
+  };
+
+  expect(getStateFromPath<object>('/files/a', config)).toEqual({
+    routes: [{ name: 'Files', params: { path: 'a' }, path: '/files/a' }],
+  });
+
+  expect(getStateFromPath<object>('/files/a/b', config)).toBeUndefined();
+
+  expect(getStateFromPath<object>('/pair/x/y/z', config)).toEqual({
+    routes: [
+      {
+        name: 'Pair',
+        params: { first: 'x', rest: 'y/z' },
+        path: '/pair/x/y/z',
+      },
+    ],
+  });
+
+  expect(getStateFromPath<object>('/letters/a/b', config)).toEqual({
+    routes: [
+      {
+        name: 'Segments',
+        params: { first: 'a', second: 'b' },
+        path: '/letters/a/b',
+      },
+    ],
+  });
+
+  expect(getStateFromPath<object>('/name/1/a\nb', config)).toEqual({
+    routes: [
+      {
+        name: 'Name',
+        params: { id: '1', name: 'a\nb' },
+        path: '/name/1/a\nb',
+      },
+    ],
+  });
+
+  expect(getStateFromPath<object>('/pairs/a/b', config)).toBeUndefined();
+
+  expect(getStateFromPath<object>('/parts/a/b', config)).toBeUndefined();
+
+  expect(getStateFromPath<object>('/parts/a%2Fb', config)).toEqual({
+    routes: [{ name: 'Parts', params: { parts: 'a/b' }, path: '/parts/a%2Fb' }],
+  });
 });
 
 test('handles alias for paths', () => {
@@ -5106,6 +5225,208 @@ test('matches a root zero-or-more param after a prefix', () => {
         path: '/app',
       },
     ],
+  });
+});
+
+test('parses the root path of an app under a subpath', () => {
+  const config = {
+    path: 'app',
+    screens: {
+      Home: '',
+      Profile: 'user/:id',
+    },
+  };
+
+  expect(getStateFromPath<object>('/app', config)).toEqual({
+    routes: [{ name: 'Home', path: '/app' }],
+  });
+
+  expect(getStateFromPath<object>('/app/', config)).toEqual({
+    routes: [{ name: 'Home', path: '/app' }],
+  });
+
+  expect(getStateFromPath<object>('/app/user/jane', config)).toEqual({
+    routes: [
+      { name: 'Profile', params: { id: 'jane' }, path: '/app/user/jane' },
+    ],
+  });
+
+  const path = getPathFromState<object>({ routes: [{ name: 'Home' }] }, config);
+
+  expect(path).toBe('/app');
+  expect(getStateFromPath<object>(path, config)).toEqual({
+    routes: [{ name: 'Home', path: '/app' }],
+  });
+});
+
+test('parses the empty path for a screen with only optional params', () => {
+  const config = {
+    screens: {
+      Feed: ':sort?',
+    },
+  };
+
+  expect(getStateFromPath<object>('/', config)).toEqual({
+    routes: [{ name: 'Feed', params: { sort: undefined }, path: '' }],
+  });
+
+  expect(getStateFromPath<object>('/latest', config)).toEqual({
+    routes: [{ name: 'Feed', params: { sort: 'latest' }, path: '/latest' }],
+  });
+
+  expect(getPathFromState<object>({ routes: [{ name: 'Feed' }] }, config)).toBe(
+    '/'
+  );
+
+  const subpathConfig = {
+    path: 'app',
+    screens: {
+      Feed: ':sort?',
+    },
+  };
+
+  expect(getStateFromPath<object>('/app', subpathConfig)).toEqual({
+    routes: [{ name: 'Feed', params: { sort: undefined }, path: '/app' }],
+  });
+
+  expect(
+    getPathFromState<object>({ routes: [{ name: 'Feed' }] }, subpathConfig)
+  ).toBe('/app');
+
+  const configWithHome = {
+    screens: {
+      Home: '',
+      Feed: ':sort?',
+    },
+  };
+
+  expect(getStateFromPath<object>('/', configWithHome)).toEqual({
+    routes: [{ name: 'Home', path: '' }],
+  });
+
+  const configWithFiles = {
+    screens: {
+      Files: ':parts*',
+      Feed: ':sort?',
+    },
+  };
+
+  expect(getStateFromPath<object>('/', configWithFiles)).toEqual({
+    routes: [{ name: 'Feed', params: { sort: undefined }, path: '' }],
+  });
+});
+
+test('parses the empty path to the next screen with an empty path when one is rejected', () => {
+  const config = {
+    screens: {
+      Home: {
+        path: '',
+        screens: {
+          Detail: {
+            path: '',
+            parse: { id: v.string() },
+          },
+        },
+      },
+      Feed: ':sort?',
+    },
+  };
+
+  expect(getStateFromPath<object>('/', config)).toEqual({
+    routes: [{ name: 'Home', path: '' }],
+  });
+
+  expect(getStateFromPath<object>('/?id=42', config)).toEqual({
+    routes: [
+      {
+        name: 'Home',
+        state: {
+          routes: [{ name: 'Detail', params: { id: '42' }, path: '/?id=42' }],
+        },
+      },
+    ],
+  });
+});
+
+test('parses paths for an app under a subpath with encoded characters', () => {
+  const config = {
+    path: 'my app',
+    screens: {
+      Home: '',
+      Profile: 'user/:id',
+    },
+  };
+
+  const profilePath = getPathFromState<object>(
+    { routes: [{ name: 'Profile', params: { id: 'jane' } }] },
+    config
+  );
+
+  expect(profilePath).toBe('/my%20app/user/jane');
+  expect(getStateFromPath<object>(profilePath, config)).toEqual({
+    routes: [
+      { name: 'Profile', params: { id: 'jane' }, path: '/my%20app/user/jane' },
+    ],
+  });
+
+  const homePath = getPathFromState<object>(
+    { routes: [{ name: 'Home' }] },
+    config
+  );
+
+  expect(homePath).toBe('/my%20app');
+  expect(getStateFromPath<object>(homePath, config)).toEqual({
+    routes: [{ name: 'Home', path: '/my%20app' }],
+  });
+
+  expect(getStateFromPath<object>('/my app/user/jane', config)).toEqual({
+    routes: [
+      { name: 'Profile', params: { id: 'jane' }, path: '/my app/user/jane' },
+    ],
+  });
+
+  const percentConfig = {
+    path: '100%',
+    screens: {
+      Home: 'home',
+    },
+  };
+
+  const percentPath = getPathFromState<object>(
+    { routes: [{ name: 'Home' }] },
+    percentConfig
+  );
+
+  expect(percentPath).toBe('/100%25/home');
+  expect(getStateFromPath<object>(percentPath, percentConfig)).toEqual({
+    routes: [{ name: 'Home', path: '/100%25/home' }],
+  });
+
+  expect(getStateFromPath<object>('/100%/home', percentConfig)).toEqual({
+    routes: [{ name: 'Home', path: '/100%/home' }],
+  });
+});
+
+test('parses paths for an app under a subpath with consecutive slashes', () => {
+  const config = {
+    path: 'app//docs',
+    screens: {
+      Guide: 'guide',
+    },
+  };
+
+  const path = getPathFromState<object>(
+    { routes: [{ name: 'Guide' }] },
+    config
+  );
+
+  expect(path).toBe('/app/docs/guide');
+  expect(getStateFromPath<object>(path, config)).toEqual({
+    routes: [{ name: 'Guide', path: '/app/docs/guide' }],
+  });
+
+  expect(getStateFromPath<object>('/app//docs/guide', config)).toEqual({
+    routes: [{ name: 'Guide', path: '/app//docs/guide' }],
   });
 });
 

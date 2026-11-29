@@ -87,7 +87,7 @@ type RoutePatternPart =
 type ConfigResources = {
   initialRoutes: InitialRouteConfig[];
   configs: RouteConfig[];
-  configsWithZeroOrMore: RouteConfig[];
+  configsMatchingEmptyPath: RouteConfig[];
   configsByScreen: Record<string, RouteConfig[]>;
   configsByPattern: Record<string, RouteConfig[]>;
   prefixRegex?: RegExp | undefined;
@@ -100,6 +100,7 @@ const INVALID_PARSER_ERROR =
   'Invalid parser. Expected a function or a Standard Schema V1 object.';
 
 const PARAM_GROUP_PREFIX = 'param_';
+const REST_GROUP_PREFIX = 'rest_';
 
 const NESTED_SCREEN_PARAM_NAMES = [
   'screen',
@@ -125,6 +126,10 @@ const getStaticSegmentPattern = (segment: string) => {
     // isn't valid outside character classes when a regex uses Unicode mode.
     if (char === '-') {
       escaped = '\\x2d';
+    } else if (char === '%') {
+      // A `%` followed by 2 hexadecimal digits is an encoded character (e.g. `%41` is `A`)
+      // So we only match a bare `%` when it isn't followed by 2 hex digits.
+      escaped = '%(?![0-9A-F]{2})';
     } else {
       // Other characters with special meaning in a regex can use a regular
       // backslash escape so they are matched as literal characters.
@@ -223,7 +228,7 @@ export function getStateFromPath<ParamList extends {}>(
   const {
     initialRoutes,
     configs,
-    configsWithZeroOrMore,
+    configsMatchingEmptyPath,
     configsByScreen,
     configsByPattern,
     prefixRegex,
@@ -261,7 +266,8 @@ export function getStateFromPath<ParamList extends {}>(
       return undefined;
     }
 
-    remaining = remaining.slice(prefixMatch[0].length);
+    // If the path only has the prefix (e.g. `/app` for `path: 'app'`), we treat it as the empty path
+    remaining = remaining.slice(prefixMatch[0].length) || '/';
   }
 
   if (screens === undefined) {
@@ -290,9 +296,11 @@ export function getStateFromPath<ParamList extends {}>(
   if (remaining === '/') {
     // We need to add special handling of empty path so navigation to empty path also works
     // When handling empty path, we should only look at the root level config
-    const match = configs.find((config) => config.pattern === '');
+    for (const match of configs) {
+      if (match.pattern !== '') {
+        continue;
+      }
 
-    if (match) {
       const config = resolveSharedConfig(match);
 
       const state = createNestedStateObject(
@@ -307,7 +315,7 @@ export function getStateFromPath<ParamList extends {}>(
       }
     }
 
-    for (const config of configsWithZeroOrMore) {
+    for (const config of configsMatchingEmptyPath) {
       const routes = matchAgainstConfig('', config, configsByScreen);
 
       if (routes) {
@@ -408,25 +416,18 @@ const canMatchStaticSegments = (
   decodedSegments: (string | null)[]
 ) => {
   for (const [i, part] of parts.entries()) {
-    if (
-      part.type === 'param' &&
-      !part.optional &&
-      !part.repeat &&
-      !part.pattern
-    ) {
+    if (part.type === 'param' && !part.optional && !part.repeat) {
       continue;
     }
 
-    // We stop comparing at the first part where the number of path segments can vary:
-    // - wildcards, and optional or repeated params
-    // - params with a custom regex, since the regex can contain `/`
-    // - static text with `/`, such as `:(a/b)`
-    if (part.type !== 'static' || part.segment.includes('/')) {
+    // We stop comparing at a wildcard or an optional or repeated param,
+    // since we can't tell how many path segments it matches
+    if (part.type !== 'static') {
       return true;
     }
 
-    // We don't compare segments that contain a literal `%`,
-    // since their regex can match paths that don't decode to the same text
+    // We skip segments that contain a literal `%`, and leave them to the regex
+    // They can match a path segment with a bare `%` (e.g. `100%`), which we can't decode
     if (!part.segment.includes('%') && part.segment !== decodedSegments[i]) {
       return false;
     }
@@ -465,7 +466,7 @@ function getConfigResources<ParamList extends {}>(
 function prepareConfigResources(options?: Options<{}>) {
   const initialRoutes = getInitialRoutes(options);
   const configs = getSortedNormalizedConfigs(initialRoutes, options?.screens);
-  const prefix = options?.path?.replace(/^\//, '');
+  const prefix = options?.path?.replace(/\/+/g, '/').replace(/^\//, '');
 
   let prefixRegex: RegExp | undefined;
 
@@ -481,11 +482,18 @@ function prepareConfigResources(options?: Options<{}>) {
 
   const configsByScreen: Record<string, RouteConfig[]> = {};
   const configsByPattern: Record<string, RouteConfig[]> = {};
-  const configsWithZeroOrMore: RouteConfig[] = [];
+  const configsMatchingEmptyPath: RouteConfig[] = [];
 
   for (const c of configs) {
-    if (c.params.some((param) => param.repeat === 'zero-or-more')) {
-      configsWithZeroOrMore.push(c);
+    if (
+      c.parts.length > 0 &&
+      c.parts.every(
+        (part) =>
+          part.type === 'param' &&
+          (part.optional || part.repeat === 'zero-or-more')
+      )
+    ) {
+      configsMatchingEmptyPath.push(c);
     }
 
     (configsByScreen[c.screen] ??= []).push(c);
@@ -503,7 +511,7 @@ function prepareConfigResources(options?: Options<{}>) {
   return {
     initialRoutes,
     configs,
-    configsWithZeroOrMore,
+    configsMatchingEmptyPath,
     configsByScreen,
     configsByPattern,
     prefixRegex,
@@ -717,7 +725,8 @@ const matchAgainstConfig = (
 
           if (
             values.some(
-              (item, index) => item !== rawValues[index] && !regex.test(item)
+              (item, index) =>
+                (param.repeat || item !== rawValues[index]) && !regex.test(item)
             )
           ) {
             return undefined;
@@ -976,9 +985,19 @@ const createConfigItem = (
         if (part.pattern) {
           const encodedReg = `(?=[^/]*%[0-9A-F]{2})[^/]+`;
 
-          reg = part.repeat
-            ? `(?:${encodedReg})|(?![^/]*%[0-9A-F]{2})(?:${part.pattern})`
-            : `(?:${part.pattern})|${encodedReg}`;
+          if (part.repeat) {
+            // We don't limit a repeated param's pattern to a single segment here,
+            // since doing it for every segment gets slow for long paths
+            // Instead, we check each segment against the pattern after matching
+            reg = `(?:${encodedReg})|(?![^/]*%[0-9A-F]{2})(?:${part.pattern})`;
+          } else {
+            const rest = `${REST_GROUP_PREFIX}${index}`;
+
+            // A custom regex can match `/`, but a param should only match a single segment
+            // So we capture the rest of the path after the segment in a lookahead,
+            // and require the same text right after the pattern's match
+            reg = `(?=[^/]+(?<${rest}>\\/[\\s\\S]*)$)(?:${part.pattern})(?=\\k<${rest}>$)|${encodedReg}`;
+          }
         }
 
         if (part.repeat) {

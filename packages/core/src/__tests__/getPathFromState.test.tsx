@@ -2203,6 +2203,37 @@ test('throws when a screen sets exact without a path', () => {
   );
 });
 
+test('encodes the root path', () => {
+  const state = {
+    routes: [{ name: 'Foo' }],
+  };
+
+  expect(
+    getPathFromState<object>(state, {
+      path: 'my app/100%',
+      screens: {
+        Foo: 'foo',
+      },
+    })
+  ).toBe('/my%20app/100%25/foo');
+});
+
+test('throws for a param without a name', () => {
+  const state = {
+    routes: [{ name: 'Foo' }],
+  };
+
+  const config = {
+    screens: {
+      Foo: 'base/:(a/b)/end',
+    },
+  };
+
+  expect(() => getPathFromState<object>(state, config)).toThrow(
+    "Encountered ':' without a param name in path: base/:(a/b)/end"
+  );
+});
+
 test('serializes array and null query params', () => {
   const config = {
     screens: {
