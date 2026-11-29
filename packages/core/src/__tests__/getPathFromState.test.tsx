@@ -369,6 +369,24 @@ test('handles same param name when state is deeper than config', () => {
   expect(getPathFromState<object>(state, config)).toBe('/foo/1/foo/2');
 });
 
+test('encodes the root path', () => {
+  expect(
+    getPathFromState<object>(
+      { routes: [{ name: 'Foo' }] },
+      { path: 'my app/100%', screens: { Foo: 'foo' } }
+    )
+  ).toBe('/my%20app/100%25/foo');
+});
+
+test('throws for a param without a name', () => {
+  expect(() =>
+    getPathFromState<object>(
+      { routes: [{ name: 'Foo' }] },
+      { screens: { Foo: 'base/:(a/b)/end' } }
+    )
+  ).toThrow("Encountered ':' without a param name in path: base/:(a/b)/end");
+});
+
 test('serializes array and null query params', () => {
   const config = {
     screens: {

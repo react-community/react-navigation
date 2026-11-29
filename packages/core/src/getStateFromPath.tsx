@@ -79,7 +79,9 @@ const getStaticSegmentPattern = (segment: string) =>
         ? `%${char.charCodeAt(0).toString(16).padStart(2, '0').toUpperCase()}`
         : encoded;
 
-    return `(?:${escape(char)}|${escape(percentEncoded)})`;
+    const literal = char === '%' ? '%(?![0-9A-F]{2})' : escape(char);
+
+    return `(?:${literal}|${escape(percentEncoded)})`;
   }).join('');
 
 const getExplicitParamNames = (parse?: ParseConfig) => {
@@ -134,7 +136,7 @@ export function getStateFromPath<ParamList extends {}>(
       return undefined;
     }
 
-    remaining = remaining.slice(prefixMatch[0].length);
+    remaining = remaining.slice(prefixMatch[0].length) || '/';
   }
 
   if (screens === undefined) {
@@ -172,6 +174,21 @@ export function getStateFromPath<ParamList extends {}>(
         initialRoutes,
         match
       );
+    }
+
+    const optionalConfigs = configs.filter(
+      (config) =>
+        config.parts.length > 0 && config.parts.every((part) => part.optional)
+    );
+    const { routes, config } = matchAgainstConfigs(
+      '',
+      [],
+      optionalConfigs,
+      configsByScreen
+    );
+
+    if (routes && config) {
+      return createNestedStateObject(path, routes, initialRoutes, config);
     }
 
     return undefined;
@@ -232,7 +249,7 @@ function prepareConfigResources(options?: Options<{}>) {
 
   const initialRoutes = getInitialRoutes(options);
   const configs = getSortedNormalizedConfigs(initialRoutes, options?.screens);
-  const prefix = options?.path?.replace(/^\//, '');
+  const prefix = options?.path?.replace(/\/+/g, '/').replace(/^\//, '');
 
   let prefixRegex: RegExp | undefined;
 
@@ -444,10 +461,14 @@ const matchAgainstConfigs = (
       const matchedRoutes: ParsedRoute[] = [];
       let hasInvalidParam = false;
 
-      for (const routeName of config.routeNames) {
-        // Check matching name AND pattern in case same screen is used at different levels in config
-        const routeConfig = configsByScreen[routeName]?.find((c) =>
-          arrayStartsWith(config.segments, c.segments)
+      for (const [index, routeName] of config.routeNames.entries()) {
+        // Check matching name, route names and pattern in case same screen is used
+        // at different levels or branches in config
+        const routeConfig = configsByScreen[routeName]?.find(
+          (c) =>
+            index === c.routeNames.length - 1 &&
+            arrayStartsWith(config.routeNames, c.routeNames) &&
+            arrayStartsWith(config.segments, c.segments)
         );
 
         let params: Record<string, unknown> | undefined;
@@ -526,7 +547,7 @@ const canMatchStaticSegments = (
   decodedSegments: (string | null)[]
 ) => {
   for (const [i, part] of parts.entries()) {
-    if (part.param && !part.optional && !part.regex) {
+    if (part.param && !part.optional) {
       continue;
     }
 
@@ -688,7 +709,7 @@ const createConfigItem = (
           .map((it, i) => {
             if (it.param) {
               const reg = it.regex
-                ? `(?:${it.regex})|(?=[^/]*%[0-9A-F]{2})[^/]+`
+                ? `(?=[^/]+(?<rest_${i}>\\/[\\s\\S]*)$)(?:${it.regex})(?=\\k<rest_${i}>$)|(?=[^/]*%[0-9A-F]{2})[^/]+`
                 : '[^/]+';
 
               return `(((?<param_${i}>${reg})\\/)${it.optional ? '?' : ''})`;

@@ -344,7 +344,7 @@ export function getPathFromState<ParamList extends {}>(
 
   // Include the root path if specified
   if (options?.path) {
-    path = `${options.path}/${path}`;
+    path = `${options.path.split('/').map(encodeURIComponent).join('/')}/${path}`;
   }
 
   // Remove multiple as well as trailing slashes

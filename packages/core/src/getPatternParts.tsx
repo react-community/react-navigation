@@ -86,6 +86,12 @@ export function getPatternParts(path: string): PatternPart[] {
 
       if (current.param) {
         current.param = current.param.replace(/^:/, '');
+
+        if (current.param === '') {
+          throw new Error(
+            `Encountered ':' without a param name in path: ${path}`
+          );
+        }
       }
 
       if (current.regex) {
