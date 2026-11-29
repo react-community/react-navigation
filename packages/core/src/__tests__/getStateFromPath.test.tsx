@@ -3086,6 +3086,7 @@ test('matches percent-encoded static segments', () => {
     screens: {
       Foo: 'café/foo',
       Bar: 'foo bar',
+      Baz: 'foo/café',
     },
   };
 
@@ -3113,11 +3114,42 @@ test('matches percent-encoded static segments', () => {
     routes: [{ name: 'Bar', path: '/f%6Fo%20bar' }],
   });
 
+  expect(getStateFromPath<object>('/foo/caf%C3%A9', config)).toEqual({
+    routes: [{ name: 'Baz', path: '/foo/caf%C3%A9' }],
+  });
+
   const path = getPathFromState<object>({ routes: [{ name: 'Foo' }] }, config);
 
   expect(path).toBe('/caf%C3%A9/foo');
   expect(getStateFromPath<object>(path, config)).toEqual({
     routes: [{ name: 'Foo', path: '/caf%C3%A9/foo' }],
+  });
+});
+
+test('parses paths with a literal percent sign in a static segment', () => {
+  const config = {
+    screens: {
+      Foo: 'a%41',
+      Bar: '100%',
+    },
+  };
+
+  expect(getStateFromPath<object>('/a%41', config)).toEqual({
+    routes: [{ name: 'Foo', path: '/a%41' }],
+  });
+
+  expect(getStateFromPath<object>('/a%2541', config)).toEqual({
+    routes: [{ name: 'Foo', path: '/a%2541' }],
+  });
+
+  expect(getStateFromPath<object>('/%61%41', config)).toEqual({
+    routes: [{ name: 'Foo', path: '/%61%41' }],
+  });
+
+  expect(getStateFromPath<object>('/a%42', config)).toBeUndefined();
+
+  expect(getStateFromPath<object>('/100%', config)).toEqual({
+    routes: [{ name: 'Bar', path: '/100%' }],
   });
 });
 
