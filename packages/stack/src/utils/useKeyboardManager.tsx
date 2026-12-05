@@ -4,19 +4,15 @@ import { type HostInstance, Keyboard, Platform, TextInput } from 'react-native';
 import { viewIsDescendantOf } from './viewIsDescendantOf';
 
 export function useKeyboardManager({
-  active,
   enabled,
   focused,
   contentRef,
 }: {
-  active: boolean;
   enabled: boolean;
   focused: boolean;
   contentRef: React.RefObject<HostInstance | null>;
 }) {
   const previouslyFocusedTextInputRef = React.useRef<HostInstance>(undefined);
-  const unfocusedScreenTextInputRef = React.useRef<HostInstance>(undefined);
-  const closingGestureRef = React.useRef(false);
   const startTimestampRef = React.useRef<number>(0);
   const keyboardTimeoutRef = React.useRef<NodeJS.Timeout>(undefined);
   const enabledRef = React.useRef(enabled);
@@ -99,14 +95,6 @@ export function useKeyboardManager({
       }
 
       if (!closing) {
-        // If the screen was reopened without losing focus,
-        // e.g. the swipe was blocked by preventing removal
-        // We should clear the saved input to avoid refocusing it incorrectly later.
-        if (closingGestureRef.current) {
-          unfocusedScreenTextInputRef.current = undefined;
-          closingGestureRef.current = false;
-        }
-
         onPageChangeCancel();
         return;
       }
@@ -126,17 +114,13 @@ export function useKeyboardManager({
         input?.blur();
       }
 
-      // If a closing swipe already blurred the input,
-      // we can't get it using currentlyFocusedInput() anymore.
-      // So we need to use the input that was saved before the blur.
-      if (gesture) {
-        unfocusedScreenTextInputRef.current =
-          previouslyFocusedTextInputRef.current;
-        closingGestureRef.current = true;
+      // Keep the input after a closing gesture,
+      // since removal can still be prevented (e.g. with `usePreventRemove`).
+      // Then the screen re-opens and the input needs to be focused again.
+      // It's cleared when the screen loses focus.
+      if (!gesture) {
+        previouslyFocusedTextInputRef.current = undefined;
       }
-
-      // Cleanup the ID on successful page change
-      previouslyFocusedTextInputRef.current = undefined;
     },
     [clearKeyboardTimeout, onPageChangeCancel]
   );
@@ -145,8 +129,6 @@ export function useKeyboardManager({
   // This handles the "navigate forward" case so we don't dismiss the new screen's
   // auto-focused input from handleTransition.
   React.useLayoutEffect(() => {
-    let cancelled = false;
-
     if (
       enabledRef.current &&
       // Check the previous focus value so we only dismiss when focus is lost,
@@ -154,62 +136,11 @@ export function useKeyboardManager({
       focusedRef.current &&
       !focused
     ) {
-      closingGestureRef.current = false;
-
-      if (
-        Platform.OS !== 'web' &&
-        // On Android, back button hides keyboard without blurring input,
-        // so we need to check if the keyboard is actually visible.
-        (Platform.OS !== 'android' || Keyboard.isVisible())
-      ) {
-        const input = TextInput.State.currentlyFocusedInput();
-
-        const content = contentRef.current;
-
-        if (input && content) {
-          viewIsDescendantOf(input, content, (isDescendant) => {
-            if (isDescendant && !cancelled && enabledRef.current) {
-              unfocusedScreenTextInputRef.current = input;
-            }
-          });
-        }
-      }
+      previouslyFocusedTextInputRef.current = undefined;
 
       Keyboard.dismiss();
     }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [contentRef, enabled, focused]);
-
-  React.useEffect(() => {
-    let cancelled = false;
-
-    if (Platform.OS !== 'web' && focused && active) {
-      const input = unfocusedScreenTextInputRef.current;
-      const content = contentRef.current;
-
-      if (enabledRef.current && input && content) {
-        viewIsDescendantOf(input, content, (isDescendant) => {
-          if (
-            isDescendant &&
-            !cancelled &&
-            enabledRef.current &&
-            !TextInput.State.currentlyFocusedInput()
-          ) {
-            input.focus();
-          }
-        });
-      }
-
-      unfocusedScreenTextInputRef.current = undefined;
-    }
-
-    return () => {
-      cancelled = true;
-    };
-  }, [active, contentRef, enabled, focused]);
+  }, [focused]);
 
   // Dismiss keyboard if native focus is restored to an input in an unfocused screen.
   // This can happen after dismissing a native alert when `autoFocus` is used on iOS.
@@ -252,10 +183,6 @@ export function useKeyboardManager({
   }, [contentRef]);
 
   React.useLayoutEffect(() => {
-    if (!enabled) {
-      unfocusedScreenTextInputRef.current = undefined;
-    }
-
     enabledRef.current = enabled;
     focusedRef.current = focused;
   });

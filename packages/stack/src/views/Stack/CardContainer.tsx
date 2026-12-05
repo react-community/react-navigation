@@ -106,7 +106,7 @@ function CardContainerInner({
   const contentRef = React.useRef<React.ComponentRef<typeof View>>(null);
 
   const { onPageChangeStart, onPageChangeCancel, onPageChangeConfirm } =
-    useKeyboardManager({ active, enabled, focused, contentRef });
+    useKeyboardManager({ enabled, focused, contentRef });
 
   const handleOpen = () => {
     const { route } = scene.descriptor;

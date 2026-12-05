@@ -1,6 +1,6 @@
 import { afterEach, expect, jest, test } from '@jest/globals';
 import { act, render, renderHook } from '@testing-library/react-native';
-import { Activity, type ComponentRef, createRef, type RefObject } from 'react';
+import { Activity, createRef, type RefObject } from 'react';
 import {
   type HostInstance,
   Keyboard,
@@ -8,8 +8,6 @@ import {
   type KeyboardEventName,
   Platform,
   TextInput,
-  UIManager,
-  View,
 } from 'react-native';
 
 import { useKeyboardManager } from '../useKeyboardManager';
@@ -21,7 +19,6 @@ afterEach(() => {
 });
 
 type Props = {
-  active: boolean;
   enabled: boolean;
   focused: boolean;
   contentRef: RefObject<HostInstance | null>;
@@ -32,7 +29,6 @@ test('focuses input again when confirming an opening transition', () => {
 
   const { result } = renderHook((props: Props) => useKeyboardManager(props), {
     initialProps: {
-      active: true,
       enabled: true,
       focused: true,
       contentRef,
@@ -65,7 +61,6 @@ test('dismisses keyboard when closing without gesture', () => {
 
   const { result } = renderHook((props: Props) => useKeyboardManager(props), {
     initialProps: {
-      active: true,
       enabled: true,
       focused: true,
       contentRef,
@@ -88,7 +83,6 @@ test('blurs previously focused input when closing with gesture and active', () =
 
   const { result } = renderHook((props: Props) => useKeyboardManager(props), {
     initialProps: {
-      active: true,
       enabled: true,
       focused: true,
       contentRef,
@@ -122,7 +116,6 @@ test('dismisses keyboard when screen loses focus even if handling is disabled in
 
   const { rerender } = renderHook((props: Props) => useKeyboardManager(props), {
     initialProps: {
-      active: true,
       enabled: true,
       focused: true,
       contentRef,
@@ -132,7 +125,6 @@ test('dismisses keyboard when screen loses focus even if handling is disabled in
   dismissSpy.mockClear();
 
   rerender({
-    active: true,
     enabled: false,
     focused: false,
     contentRef,
@@ -148,7 +140,6 @@ test('does not dismiss keyboard when an unfocused screen rerenders with handling
 
   const { rerender } = renderHook((props: Props) => useKeyboardManager(props), {
     initialProps: {
-      active: true,
       enabled: false,
       focused: false,
       contentRef,
@@ -158,7 +149,6 @@ test('does not dismiss keyboard when an unfocused screen rerenders with handling
   dismissSpy.mockClear();
 
   rerender({
-    active: true,
     enabled: false,
     focused: false,
     contentRef,
@@ -174,7 +164,6 @@ test('does not dismiss keyboard when handling is disabled on a focused screen', 
 
   const { rerender } = renderHook((props: Props) => useKeyboardManager(props), {
     initialProps: {
-      active: true,
       enabled: true,
       focused: true,
       contentRef,
@@ -184,7 +173,6 @@ test('does not dismiss keyboard when handling is disabled on a focused screen', 
   dismissSpy.mockClear();
 
   rerender({
-    active: true,
     enabled: false,
     focused: true,
     contentRef,
@@ -200,7 +188,6 @@ test('does not dismiss keyboard when losing focus while disabled', () => {
 
   const { rerender } = renderHook((props: Props) => useKeyboardManager(props), {
     initialProps: {
-      active: true,
       enabled: false,
       focused: true,
       contentRef,
@@ -210,7 +197,6 @@ test('does not dismiss keyboard when losing focus while disabled', () => {
   dismissSpy.mockClear();
 
   rerender({
-    active: true,
     enabled: false,
     focused: false,
     contentRef,
@@ -251,7 +237,6 @@ test('blurs focused input in an unfocused screen when keyboard is shown', () => 
 
   renderHook((props: Props) => useKeyboardManager(props), {
     initialProps: {
-      active: true,
       enabled: true,
       focused: false,
       contentRef,
@@ -267,338 +252,26 @@ test('blurs focused input in an unfocused screen when keyboard is shown', () => 
   expect(blurMock).toHaveBeenCalledTimes(1);
 });
 
-test('focuses previously focused input when the screen is on top again', () => {
-  const focusMock = jest.fn();
-  const input = { focus: focusMock } as unknown as HostInstance;
-  const contentRef = {
-    current: {
-      contains: (node: HostInstance) => node === input,
-    } as HostInstance,
-  } satisfies RefObject<HostInstance | null>;
+test('focuses input again when removal is prevented after a closing gesture', () => {
+  const contentRef = createRef<HostInstance>();
 
-  const focusedInputSpy = jest
-    .spyOn(TextInput.State, 'currentlyFocusedInput')
-    .mockReturnValue(input);
-
-  const { rerender } = renderHook((props: Props) => useKeyboardManager(props), {
-    initialProps: {
-      active: true,
-      enabled: true,
-      focused: true,
-      contentRef,
-    },
-  });
-
-  rerender({
-    active: false,
-    enabled: true,
-    focused: false,
-    contentRef,
-  });
-
-  focusedInputSpy.mockReturnValue(undefined);
-
-  rerender({
-    active: false,
-    enabled: true,
-    focused: true,
-    contentRef,
-  });
-
-  expect(focusMock).not.toHaveBeenCalled();
-
-  rerender({
-    active: true,
-    enabled: true,
-    focused: true,
-    contentRef,
-  });
-
-  expect(focusMock).toHaveBeenCalledTimes(1);
-});
-
-test('does not focus previously focused input when another input is focused', () => {
-  const focusMock = jest.fn();
-  const input = { focus: focusMock } as unknown as HostInstance;
-  const otherInput = { focus: jest.fn() } as unknown as HostInstance;
-  const contentRef = {
-    current: {
-      contains: (node: HostInstance) => node === input,
-    } as HostInstance,
-  } satisfies RefObject<HostInstance | null>;
-
-  const focusedInputSpy = jest
-    .spyOn(TextInput.State, 'currentlyFocusedInput')
-    .mockReturnValue(input);
-
-  const { rerender } = renderHook((props: Props) => useKeyboardManager(props), {
-    initialProps: {
-      active: true,
-      enabled: true,
-      focused: true,
-      contentRef,
-    },
-  });
-
-  rerender({
-    active: false,
-    enabled: true,
-    focused: false,
-    contentRef,
-  });
-
-  focusedInputSpy.mockReturnValue(otherInput);
-
-  rerender({
-    active: true,
-    enabled: true,
-    focused: true,
-    contentRef,
-  });
-
-  expect(focusMock).not.toHaveBeenCalled();
-});
-
-test('does not focus previously focused input when it was removed from the screen', () => {
-  let removed = false;
-
-  const focusMock = jest.fn();
-  const input = { focus: focusMock } as unknown as HostInstance;
-  const contentRef = {
-    current: {
-      contains: (node: HostInstance) => !removed && node === input,
-    } as HostInstance,
-  } satisfies RefObject<HostInstance | null>;
-
-  const focusedInputSpy = jest
-    .spyOn(TextInput.State, 'currentlyFocusedInput')
-    .mockReturnValue(input);
-
-  const { rerender } = renderHook((props: Props) => useKeyboardManager(props), {
-    initialProps: {
-      active: true,
-      enabled: true,
-      focused: true,
-      contentRef,
-    },
-  });
-
-  rerender({
-    active: false,
-    enabled: true,
-    focused: false,
-    contentRef,
-  });
-
-  focusedInputSpy.mockReturnValue(undefined);
-
-  removed = true;
-
-  rerender({
-    active: true,
-    enabled: true,
-    focused: true,
-    contentRef,
-  });
-
-  expect(focusMock).not.toHaveBeenCalled();
-});
-
-test('does not focus previously focused input on Android when keyboard was hidden', () => {
-  jest.replaceProperty(Platform, 'OS', 'android');
-  jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
-
-  const focusMock = jest.fn();
-  const input = { focus: focusMock } as unknown as HostInstance;
-  const contentRef = {
-    current: {
-      contains: (node: HostInstance) => node === input,
-    } as HostInstance,
-  } satisfies RefObject<HostInstance | null>;
-
-  const focusedInputSpy = jest
-    .spyOn(TextInput.State, 'currentlyFocusedInput')
-    .mockReturnValue(input);
-
-  const { rerender } = renderHook((props: Props) => useKeyboardManager(props), {
-    initialProps: {
-      active: true,
-      enabled: true,
-      focused: true,
-      contentRef,
-    },
-  });
-
-  rerender({
-    active: false,
-    enabled: true,
-    focused: false,
-    contentRef,
-  });
-
-  focusedInputSpy.mockReturnValue(undefined);
-
-  rerender({
-    active: true,
-    enabled: true,
-    focused: true,
-    contentRef,
-  });
-
-  expect(focusMock).not.toHaveBeenCalled();
-});
-
-test('does not focus previously focused input when handling is disabled and enabled again while unfocused', () => {
-  const focusMock = jest.fn();
-  const input = { focus: focusMock } as unknown as HostInstance;
-  const contentRef = {
-    current: {
-      contains: (node: HostInstance) => node === input,
-    } as HostInstance,
-  } satisfies RefObject<HostInstance | null>;
-
-  const focusedInputSpy = jest
-    .spyOn(TextInput.State, 'currentlyFocusedInput')
-    .mockReturnValue(input);
-
-  const { rerender } = renderHook((props: Props) => useKeyboardManager(props), {
-    initialProps: {
-      active: true,
-      enabled: true,
-      focused: true,
-      contentRef,
-    },
-  });
-
-  rerender({
-    active: false,
-    enabled: true,
-    focused: false,
-    contentRef,
-  });
-
-  focusedInputSpy.mockReturnValue(undefined);
-
-  rerender({
-    active: false,
-    enabled: false,
-    focused: false,
-    contentRef,
-  });
-  rerender({
-    active: false,
-    enabled: true,
-    focused: false,
-    contentRef,
-  });
-  rerender({
-    active: true,
-    enabled: true,
-    focused: true,
-    contentRef,
-  });
-
-  expect(focusMock).not.toHaveBeenCalled();
-});
-
-test('focuses input again when a screen closed with a gesture is opened again', () => {
   const focusMock = jest.fn();
   const input = {
     blur: jest.fn(),
     focus: focusMock,
   } as unknown as HostInstance;
-  const contentRef = {
-    current: {
-      contains: (node: HostInstance) => node === input,
-    } as HostInstance,
-  } satisfies RefObject<HostInstance | null>;
 
   const focusedInputSpy = jest
     .spyOn(TextInput.State, 'currentlyFocusedInput')
     .mockReturnValue(input);
 
-  const { result, rerender } = renderHook(
-    (props: Props) => useKeyboardManager(props),
-    {
-      initialProps: {
-        active: true,
-        enabled: true,
-        focused: true,
-        contentRef,
-      },
-    }
-  );
-
-  act(() => result.current.onPageChangeStart());
-
-  focusedInputSpy.mockReturnValue(undefined);
-
-  act(() =>
-    result.current.onPageChangeConfirm({
-      gesture: true,
-      active: true,
-      closing: true,
-    })
-  );
-
-  rerender({
-    active: false,
-    enabled: true,
-    focused: false,
-    contentRef,
+  const { result } = renderHook((props: Props) => useKeyboardManager(props), {
+    initialProps: {
+      enabled: true,
+      focused: true,
+      contentRef,
+    },
   });
-  rerender({
-    active: false,
-    enabled: true,
-    focused: true,
-    contentRef,
-  });
-
-  act(() =>
-    result.current.onPageChangeConfirm({
-      gesture: false,
-      active: true,
-      closing: false,
-    })
-  );
-
-  rerender({
-    active: true,
-    enabled: true,
-    focused: true,
-    contentRef,
-  });
-
-  expect(focusMock).toHaveBeenCalledTimes(1);
-});
-
-test('does not restore input focus on a later screen visit after a closing gesture is cancelled', () => {
-  const focusMock = jest.fn();
-  const input = {
-    blur: jest.fn(),
-    focus: focusMock,
-  } as unknown as HostInstance;
-  const contentRef = {
-    current: {
-      contains: (node: HostInstance) => node === input,
-    } as HostInstance,
-  } satisfies RefObject<HostInstance | null>;
-
-  const focusedInputSpy = jest
-    .spyOn(TextInput.State, 'currentlyFocusedInput')
-    .mockReturnValue(input);
-
-  const { result, rerender } = renderHook(
-    (props: Props) => useKeyboardManager(props),
-    {
-      initialProps: {
-        active: true,
-        enabled: true,
-        focused: true,
-        contentRef,
-      },
-    }
-  );
 
   act(() => result.current.onPageChangeStart());
 
@@ -620,20 +293,9 @@ test('does not restore input focus on a later screen visit after a closing gestu
     })
   );
 
-  rerender({
-    active: false,
-    enabled: true,
-    focused: false,
-    contentRef,
-  });
-  rerender({
-    active: true,
-    enabled: true,
-    focused: true,
-    contentRef,
-  });
+  act(() => jest.runAllTimers());
 
-  expect(focusMock).not.toHaveBeenCalled();
+  expect(focusMock).toHaveBeenCalledTimes(1);
 });
 
 test('does not blur input when closing an Android screen with a gesture while the keyboard is hidden', () => {
@@ -649,7 +311,6 @@ test('does not blur input when closing an Android screen with a gesture while th
 
   const { result } = renderHook((props: Props) => useKeyboardManager(props), {
     initialProps: {
-      active: true,
       enabled: true,
       focused: true,
       contentRef,
@@ -675,7 +336,6 @@ test('does not dismiss keyboard when Activity shows an unfocused screen again', 
 
   const Test = ({ focused }: { focused: boolean }) => {
     useKeyboardManager({
-      active: focused,
       enabled: true,
       focused,
       contentRef,
@@ -711,184 +371,4 @@ test('does not dismiss keyboard when Activity shows an unfocused screen again', 
   );
 
   expect(dismissSpy).not.toHaveBeenCalled();
-});
-
-function renderLegacyScreen() {
-  const contentRef = createRef<HostInstance>();
-  const inputRef = createRef<ComponentRef<typeof TextInput>>();
-  const otherInputRef = createRef<ComponentRef<typeof TextInput>>();
-
-  render(
-    <View ref={contentRef}>
-      <TextInput ref={inputRef} />
-      <TextInput ref={otherInputRef} />
-    </View>
-  );
-
-  const content = contentRef.current;
-  const input = inputRef.current;
-  const otherInput = otherInputRef.current;
-
-  if (!content || !input || !otherInput) {
-    throw new Error('Expected mounted screen and input');
-  }
-
-  Object.defineProperty(content, 'contains', {
-    configurable: true,
-    value: undefined,
-  });
-
-  jest
-    .spyOn(
-      jest.requireActual<typeof import('react-native')>('react-native'),
-      'findNodeHandle'
-    )
-    .mockImplementation((view) => {
-      return view === input ? 1 : 2;
-    });
-
-  const callbacks: ((result: boolean[]) => void)[] = [];
-
-  Object.defineProperty(UIManager, 'viewIsDescendantOf', {
-    configurable: true,
-    value: jest.fn<typeof UIManager.viewIsDescendantOf>(
-      (_viewTag, _ancestorTag, callback) => {
-        callbacks.push(callback);
-      }
-    ),
-  });
-
-  const focus = jest.spyOn(input, 'focus').mockImplementation(() => {});
-
-  focus.mockClear();
-  const focusedInput = jest
-    .spyOn(TextInput.State, 'currentlyFocusedInput')
-    .mockReturnValue(input);
-
-  const initialProps = {
-    active: true,
-    enabled: true,
-    focused: true,
-    contentRef,
-  };
-
-  const hook = renderHook((props: Props) => useKeyboardManager(props), {
-    initialProps,
-  });
-
-  hook.rerender({ ...initialProps, active: false, focused: false });
-
-  return {
-    ...hook,
-    callbacks,
-    focus,
-    focusedInput,
-    initialProps,
-    input,
-    otherInput,
-  };
-}
-
-test.each([true, [true]])(
-  'restores input focus with the legacy native ownership response %j',
-  (response) => {
-    const { callbacks, focus, focusedInput, initialProps, rerender } =
-      renderLegacyScreen();
-
-    act(() => Reflect.apply(callbacks[0], undefined, [response]));
-
-    focusedInput.mockReturnValue(undefined);
-
-    rerender(initialProps);
-
-    act(() => Reflect.apply(callbacks[1], undefined, [response]));
-
-    expect(focus).toHaveBeenCalledTimes(1);
-  }
-);
-
-test('does not restore an input that no longer belongs to the screen with the legacy renderer', () => {
-  const { callbacks, focus, focusedInput, initialProps, rerender } =
-    renderLegacyScreen();
-
-  act(() => callbacks[0]([true]));
-
-  focusedInput.mockReturnValue(undefined);
-
-  rerender(initialProps);
-
-  act(() => callbacks[1]([false]));
-
-  expect(focus).not.toHaveBeenCalled();
-});
-
-test('does not replace another focused input while waiting for native ownership', () => {
-  const { callbacks, focus, focusedInput, initialProps, otherInput, rerender } =
-    renderLegacyScreen();
-
-  act(() => callbacks[0]([true]));
-
-  focusedInput.mockReturnValue(undefined);
-
-  rerender(initialProps);
-
-  focusedInput.mockReturnValue(otherInput);
-
-  act(() => callbacks[1]([true]));
-
-  expect(focus).not.toHaveBeenCalled();
-});
-
-test('does not restore focus after leaving the screen while waiting for native ownership', () => {
-  const { callbacks, focus, focusedInput, initialProps, rerender } =
-    renderLegacyScreen();
-
-  act(() => callbacks[0]([true]));
-
-  focusedInput.mockReturnValue(undefined);
-
-  rerender(initialProps);
-  rerender({ ...initialProps, active: false, focused: false });
-
-  act(() => callbacks[1]([true]));
-
-  expect(focus).not.toHaveBeenCalled();
-});
-
-test('does not restore focus after unmounting while waiting for native ownership', () => {
-  const { callbacks, focus, focusedInput, initialProps, rerender, unmount } =
-    renderLegacyScreen();
-
-  act(() => callbacks[0]([true]));
-
-  focusedInput.mockReturnValue(undefined);
-
-  rerender(initialProps);
-  unmount();
-
-  act(() => callbacks[1]([true]));
-
-  expect(focus).not.toHaveBeenCalled();
-});
-
-test('does not query a disconnected input when restoring focus with the legacy fallback', () => {
-  const { callbacks, focus, focusedInput, initialProps, input, rerender } =
-    renderLegacyScreen();
-
-  act(() => callbacks[0]([true]));
-
-  focusedInput.mockReturnValue(undefined);
-
-  Object.defineProperty(input, 'isConnected', {
-    configurable: true,
-    value: false,
-  });
-
-  jest.spyOn(UIManager, 'viewIsDescendantOf').mockImplementation(() => {
-    throw new Error('Native ownership queries require a connected view');
-  });
-
-  rerender(initialProps);
-
-  expect(focus).not.toHaveBeenCalled();
 });
