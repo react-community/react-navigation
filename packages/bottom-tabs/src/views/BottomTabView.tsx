@@ -116,7 +116,16 @@ export function BottomTabView(props: Props) {
     });
   }
 
+  const latestRef = React.useRef({ state, descriptors });
+
   React.useEffect(() => {
+    latestRef.current = { state, descriptors };
+  });
+
+  const routeNamesStr = JSON.stringify(state.routes.map((route) => route.name));
+
+  React.useEffect(() => {
+    const { state, descriptors } = latestRef.current;
     const previousRouteKey = previousRouteKeyRef.current;
 
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -159,7 +168,8 @@ export function BottomTabView(props: Props) {
       Animated.parallel(animations).start(({ finished }) => {
         if (
           previousRouteKey !== focusedRouteKey &&
-          descriptors[previousRouteKey]?.options.popToTopOnBlur
+          latestRef.current.descriptors[previousRouteKey]?.options
+            .popToTopOnBlur
         ) {
           const currentState = navigation.getState();
           const prevRoute = currentState.routes.find(
@@ -204,14 +214,7 @@ export function BottomTabView(props: Props) {
         clearTimeout(timer);
       }
     };
-  }, [
-    descriptors,
-    focusedRouteKey,
-    navigation,
-    state.index,
-    state.routes,
-    tabAnims,
-  ]);
+  }, [focusedRouteKey, navigation, routeNamesStr, tabAnims]);
 
   const dimensions = SafeAreaProviderCompat.initialMetrics.frame;
   const [tabBarHeight, setTabBarHeight] = React.useState(() =>
