@@ -117,7 +117,16 @@ export function BottomTabViewCustom({
 
   const previousRouteKeyRef = React.useRef(focusedRouteKey);
 
+  const latestRef = React.useRef({ state, descriptors });
+
   React.useEffect(() => {
+    latestRef.current = { state, descriptors };
+  });
+
+  const routeNamesStr = JSON.stringify(state.routes.map((route) => route.name));
+
+  React.useEffect(() => {
+    const { state, descriptors } = latestRef.current;
     const previousRouteKey = previousRouteKeyRef.current;
 
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -177,7 +186,8 @@ export function BottomTabViewCustom({
         if (
           previousRouteKey &&
           previousRouteKey !== focusedRouteKey &&
-          descriptors[previousRouteKey]?.options.popToTopOnBlur
+          latestRef.current.descriptors[previousRouteKey]?.options
+            .popToTopOnBlur
         ) {
           const currentState = navigation.getState();
           const prevRoute = currentState.routes.find(
@@ -221,14 +231,7 @@ export function BottomTabViewCustom({
     return () => {
       clearTimeout(timer);
     };
-  }, [
-    descriptors,
-    focusedRouteKey,
-    navigation,
-    state.index,
-    state.routes,
-    tabAnims,
-  ]);
+  }, [focusedRouteKey, navigation, routeNamesStr, tabAnims]);
 
   const tabBarPosition = useTabBarPosition(focusedOptions ?? {});
 
