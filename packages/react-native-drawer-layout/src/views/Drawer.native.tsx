@@ -443,6 +443,7 @@ export function Drawer({
       activeOffsetX: [-SWIPE_MIN_OFFSET, SWIPE_MIN_OFFSET],
       failOffsetY: [-SWIPE_MIN_OFFSET, SWIPE_MIN_OFFSET],
       hitSlop,
+      enableTrackpadTwoFingerGesture: true,
       enabled: drawerType !== 'permanent' && swipeEnabled,
     };
 
