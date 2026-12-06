@@ -12,6 +12,7 @@ import Animated, {
   interpolate,
   ReduceMotion,
   runOnJS,
+  runOnUI,
   useAnimatedProps,
   useAnimatedStyle,
   useDerivedValue,
@@ -205,18 +206,30 @@ export function Drawer({
     }
   );
 
+  const animatingTo = useSharedValue<'open' | 'close' | null>(null);
+
   const toggleDrawer = React.useCallback(
     (open: boolean, velocity?: number) => {
       'worklet';
 
+      touchStartX.value = 0;
+      touchX.value = 0;
+
       const translateX = getDrawerTranslationX(open, layoutWidth.value);
+
+      if (translationX.value === translateX) {
+        return;
+      }
+
+      if (animatingTo.value === (open ? 'open' : 'close')) {
+        return;
+      }
 
       if (velocity === undefined) {
         runOnJS(onAnimationStart)(open);
       }
 
-      touchStartX.value = 0;
-      touchX.value = 0;
+      animatingTo.value = open ? 'open' : 'close';
       translationX.value = withSpring(
         translateX,
         {
@@ -227,7 +240,10 @@ export function Drawer({
           overshootClamping: true,
           reduceMotion: ReduceMotion.Never,
         },
-        (finished) => runOnJS(onAnimationEnd)(open, finished)
+        (finished) => {
+          animatingTo.value = null;
+          runOnJS(onAnimationEnd)(open, finished);
+        }
       );
 
       if (open) {
@@ -237,6 +253,7 @@ export function Drawer({
       }
     },
     [
+      animatingTo,
       layoutWidth,
       getDrawerTranslationX,
       onAnimationEnd,
@@ -283,7 +300,36 @@ export function Drawer({
     translationX,
   ]);
 
-  React.useLayoutEffect(() => toggleDrawer(open), [open, toggleDrawer]);
+  React.useLayoutEffect(() => {
+    runOnUI(() => {
+      'worklet';
+
+      // Don't snap while the drawer is opening or being swiped
+      if (
+        animatingTo.value === 'open' ||
+        gestureState.value === GestureState.ACTIVE
+      ) {
+        return;
+      }
+
+      // If the drawer width or position changes while it wasn't fully open,
+      // Snap it to the new closed position
+      if (translationX.value !== 0) {
+        translationX.value = getDrawerTranslationX(false, layoutWidth.value);
+      }
+    })();
+  }, [
+    animatingTo,
+    gestureState,
+    getDrawerTranslationX,
+    layoutWidth,
+    translationX,
+  ]);
+
+  React.useLayoutEffect(() => {
+    // Queue on UI thread so it runs after layout updates
+    runOnUI(toggleDrawer)(open);
+  }, [open, toggleDrawer]);
 
   const startX = useSharedValue(0);
 
