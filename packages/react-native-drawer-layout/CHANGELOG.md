@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.2.14](https://github.com/react-navigation/react-navigation/compare/react-native-drawer-layout%404.2.13...react-native-drawer-layout%404.2.14) (2026-12-06)
+
+### Bug Fixes
+
+* don't use Pressable for drawer overlay on web ([2a5110a](https://github.com/react-navigation/react-navigation/commit/2a5110a8f0c24a0b5f99fbb0d7c2e818e8e3392b)), closes [#13360](https://github.com/react-navigation/react-navigation/issues/13360) - by @satya164
+* enable trackpad two finger swipe by default in drawer ([febfda1](https://github.com/react-navigation/react-navigation/commit/febfda18c5d92a71a75282fb04e92a93e08fd769)) - by @satya164
+* hide inactive drawer overlay from screen readers ([#13350](https://github.com/react-navigation/react-navigation/issues/13350)) ([f981b52](https://github.com/react-navigation/react-navigation/commit/f981b52b0e73a749c6a2a73215ff229a10219100)), closes [#13343](https://github.com/react-navigation/react-navigation/issues/13343) - by @bhumikabiyani
+* snap drawer when the width or position changes while closed ([53df53a](https://github.com/react-navigation/react-navigation/commit/53df53a0f6d7c95ee2b66b1893f49871fd5dbc72)), closes [#13354](https://github.com/react-navigation/react-navigation/issues/13354) - by @satya164
+
 ## [4.2.13](https://github.com/react-navigation/react-navigation/compare/react-native-drawer-layout%404.2.12...react-native-drawer-layout%404.2.13) (2026-11-15)
 
 ### Bug Fixes

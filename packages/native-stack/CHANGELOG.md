@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.21.2](https://github.com/react-navigation/react-navigation/compare/%40react-navigation%2Fnative-stack%407.21.1...%40react-navigation%2Fnative-stack%407.21.2) (2026-12-06)
+
+**Note:** Version bump only for package @react-navigation/native-stack
+
 ## [7.21.1](https://github.com/react-navigation/react-navigation/compare/%40react-navigation%2Fnative-stack%407.21.0...%40react-navigation%2Fnative-stack%407.21.1) (2026-11-15)
 
 ### Bug Fixes

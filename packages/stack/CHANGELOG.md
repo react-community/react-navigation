@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.12.3](https://github.com/react-navigation/react-navigation/compare/%40react-navigation%2Fstack%407.12.2...%40react-navigation%2Fstack%407.12.3) (2026-12-06)
+
+### Bug Fixes
+
+* don't restore keyboard on normal back navigation ([d092fd5](https://github.com/react-navigation/react-navigation/commit/d092fd59491492fcf3efa045e4bcd212d874adf0)), closes [#13358](https://github.com/react-navigation/react-navigation/issues/13358) - by @satya164
+
 ## [7.12.2](https://github.com/react-navigation/react-navigation/compare/%40react-navigation%2Fstack%407.12.1...%40react-navigation%2Fstack%407.12.2) (2026-11-15)
 
 ### Bug Fixes

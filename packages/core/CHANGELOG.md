@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.25.1](https://github.com/react-navigation/react-navigation/compare/%40react-navigation%2Fcore%407.25.0...%40react-navigation%2Fcore%407.25.1) (2026-12-06)
+
+### Bug Fixes
+
+* fix edge cases when parsing paths for linking ([bd64956](https://github.com/react-navigation/react-navigation/commit/bd649563ef1cfa59ac4a535b9272f1655715cc20)) - by @satya164
+
+### Performance Improvements
+
+* skip configs whose static segments don't match the path ([#13348](https://github.com/react-navigation/react-navigation/issues/13348)) ([4e37218](https://github.com/react-navigation/react-navigation/commit/4e372183cb277ffba2b077c6970c5aaf77254f86)), closes [#13347](https://github.com/react-navigation/react-navigation/issues/13347) - by @twilight2294
+
 # [7.25.0](https://github.com/react-navigation/react-navigation/compare/%40react-navigation%2Fcore%407.24.0...%40react-navigation%2Fcore%407.25.0) (2026-11-15)
 
 ### Bug Fixes

@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.22.1](https://github.com/react-navigation/react-navigation/compare/%40react-navigation%2Fbottom-tabs%407.22.0...%40react-navigation%2Fbottom-tabs%407.22.1) (2026-12-06)
+
+### Bug Fixes
+
+* don't animate tab if the name didn't change ([fe4fc12](https://github.com/react-navigation/react-navigation/commit/fe4fc12aeb74d5b3f0bbe60e614c3ff8ad667fb6)) - by @satya164
+* don't run bottom tabs transition if the route names didn't change ([#13357](https://github.com/react-navigation/react-navigation/issues/13357)) ([c74ae8b](https://github.com/react-navigation/react-navigation/commit/c74ae8b0b31b5320d343340946ef560c77e9ca4f)), closes [#13355](https://github.com/react-navigation/react-navigation/issues/13355) - by @akysil
+
 # [7.22.0](https://github.com/react-navigation/react-navigation/compare/%40react-navigation%2Fbottom-tabs%407.21.0...%40react-navigation%2Fbottom-tabs%407.22.0) (2026-11-15)
 
 ### Bug Fixes
