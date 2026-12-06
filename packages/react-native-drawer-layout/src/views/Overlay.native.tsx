@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, type ViewProps } from 'react-native';
 import Animated, {
   useAnimatedProps,
   useAnimatedStyle,
@@ -21,13 +21,14 @@ export function Overlay({
     };
   });
 
-  const animatedProps = useAnimatedProps(() => {
+  const animatedProps = useAnimatedProps<ViewProps>(() => {
     const active = progress.value > PROGRESS_EPSILON;
 
     return {
       pointerEvents: active ? 'auto' : 'none',
-      'aria-hidden': !active,
-    } as const;
+      importantForAccessibility: active ? 'auto' : 'no-hide-descendants',
+      accessibilityElementsHidden: !active,
+    };
   });
 
   return (
