@@ -336,6 +336,7 @@ export function Drawer({
       .activeOffsetX([-SWIPE_MIN_OFFSET, SWIPE_MIN_OFFSET])
       .failOffsetY([-SWIPE_MIN_OFFSET, SWIPE_MIN_OFFSET])
       .hitSlop(hitSlop)
+      .enableTrackpadTwoFingerGesture(true)
       .enabled(drawerType !== 'permanent' && swipeEnabled);
 
     if (panGesture && configureGestureHandler) {
