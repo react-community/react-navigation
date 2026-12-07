@@ -70,7 +70,7 @@
     "react-native": "*",
     "react-native-gesture-handler": ">= 3.0.0",
     "react-native-safe-area-context": ">= 5.5.0",
-    "react-native-screens": ">= 4.30.0"
+    "react-native-screens": ">= 4.31.0"
   },
   "react-native-builder-bob": {
     "source": "src",
