@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { OverlayProps } from '../types';
 
@@ -20,11 +20,19 @@ export function Overlay({
       ]}
       aria-hidden={!open}
     >
-      <Pressable
-        onPress={onPress}
-        style={[styles.pressable, { pointerEvents: open ? 'auto' : 'none' }]}
-        role="button"
+      <button
+        type="button"
+        onClick={onPress}
+        disabled={!open}
         aria-label={accessibilityLabel}
+        style={{
+          flex: 1,
+          margin: 0,
+          padding: 0,
+          border: 'none',
+          background: 'none',
+          cursor: 'pointer',
+        }}
       />
     </View>
   );
@@ -38,8 +46,5 @@ const styles = StyleSheet.create({
     // @ts-expect-error: WebkitTapHighlightColor is web only
     WebkitTapHighlightColor: 'transparent',
     transition: 'opacity 0.3s',
-  },
-  pressable: {
-    flex: 1,
   },
 });
