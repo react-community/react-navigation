@@ -21,7 +21,7 @@ import Animated, {
   withDelay,
   withSpring,
 } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import useLatestCallback from 'use-latest-callback';
 
 import type { DrawerProps } from '../types';
@@ -313,8 +313,33 @@ export function Drawer({
   );
 
   React.useLayoutEffect(() => {
-    toggleDrawer(open);
-  }, [animatingTo, open, toggleDrawer]);
+    scheduleOnUI(() => {
+      'worklet';
+
+      // Don't snap while the drawer is opening or being swiped
+      if (animatingTo.get() === 'open' || isGestureActive.get()) {
+        return;
+      }
+
+      // If the drawer width or position changes while it wasn't fully open,
+      // Snap it to the new closed position
+      if (translationX.get() !== 0) {
+        translationX.set(getDrawerTranslationX(false, layoutWidth.get()));
+      }
+    });
+  }, [
+    animatingTo,
+    getDrawerTranslationX,
+    isGestureActive,
+    layoutWidth,
+    onAnimationEnd,
+    translationX,
+  ]);
+
+  React.useLayoutEffect(() => {
+    // Queue on UI thread so it runs after layout updates
+    scheduleOnUI(toggleDrawer, open);
+  }, [open, toggleDrawer]);
 
   const panGestureConfig = React.useMemo(() => {
     const config: PanGestureConfig = {
@@ -443,6 +468,7 @@ export function Drawer({
       activeOffsetX: [-SWIPE_MIN_OFFSET, SWIPE_MIN_OFFSET],
       failOffsetY: [-SWIPE_MIN_OFFSET, SWIPE_MIN_OFFSET],
       hitSlop,
+      enableTrackpadTwoFingerGesture: true,
       enabled: drawerType !== 'permanent' && swipeEnabled,
     };
 
