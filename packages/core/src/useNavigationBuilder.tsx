@@ -363,9 +363,7 @@ export function useNavigationBuilder<
     ...rest
   } = options;
 
-  // The route configs and the lists derived from them only depend on `children`.
-  // Deriving them on every render is expensive for navigators with many screens,
-  // and the navigator re-renders on every navigation action, usually with the same `children`.
+  // Only depends on `children`, so avoid deriving it again on every navigation
   const {
     routeConfigs,
     routeNames,
