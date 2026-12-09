@@ -1,23 +1,39 @@
-import { Animated, StyleSheet } from 'react-native';
+import { useTheme } from '@react-navigation/native';
+import {
+  Animated,
+  type StyleProp,
+  StyleSheet,
+  type ViewStyle,
+} from 'react-native';
 
 import { AnimatedLiquidGlassView } from '../LiquidGlassView';
 import { BUTTON_SIZE } from './HeaderButton';
 
-type Props = React.ComponentProps<typeof Animated.View> & {
+type Props = {
   plain?: boolean;
+  style?: Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
+  children?: React.ReactNode;
 };
 
-export function HeaderButtonBackground({ plain, style, ...rest }: Props) {
+export function HeaderButtonBackground({ plain, style, children }: Props) {
+  const { dark } = useTheme();
+
   if (plain) {
-    return <Animated.View style={[styles.container, style]} {...rest} />;
+    return (
+      <Animated.View style={[styles.container, style]}>
+        {children}
+      </Animated.View>
+    );
   }
 
   return (
     <AnimatedLiquidGlassView
       interactive
+      colorScheme={dark ? 'dark' : 'light'}
       style={[styles.container, style]}
-      {...rest}
-    />
+    >
+      {children}
+    </AnimatedLiquidGlassView>
   );
 }
 
