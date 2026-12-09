@@ -1,11 +1,11 @@
 import { afterEach, expect, jest, test } from '@jest/globals';
 import {
   type ParamListBase,
+  type RouterConfigOptions,
   StackRouter,
   type StackRouterOptions,
 } from '@react-navigation/routers';
 import { act, render, screen } from '@testing-library/react-native';
-import * as React from 'react';
 import { Text } from 'react-native';
 
 import { BaseNavigationContainer } from '../BaseNavigationContainer';
@@ -20,14 +20,20 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-const TestNavigator = (props: any) => {
+const TestNavigator = ({
+  router = StackRouter,
+  ...props
+}: {
+  router?: typeof StackRouter;
+  [key: string]: any;
+}) => {
   const { state, descriptors, render } = useNavigationBuilder<
     any,
     StackRouterOptions,
     {},
     {},
     any
-  >(StackRouter, props);
+  >(router, props as any);
 
   const route = state.routes[state.index];
 
@@ -106,35 +112,52 @@ test('uses the current initial params after the screens change', async () => {
 test("doesn't derive the route configs again when only the navigation state changes", async () => {
   const navigation = createNavigationContainerRef<ParamListBase>();
 
-  // `getRouteConfigsFromChildren` is the only caller passing this navigator's screens to `Children.toArray`
-  const toArray = jest.spyOn(React.Children, 'toArray');
+  // Record the route config options the router receives for each action
+  const received: RouterConfigOptions[] = [];
 
-  const routeConfigDerivations = () =>
-    toArray.mock.calls.filter(
-      ([children]) =>
-        Array.isArray(children) &&
-        children.some(
-          (child) =>
-            React.isValidElement<{ name?: string }>(child) &&
-            child.props.name === 'Home'
-        )
-    ).length;
+  const RecordingRouter = (options: StackRouterOptions) => {
+    const router = StackRouter(options);
 
-  await render(<App navigation={navigation} gated initialId="a" />);
+    return {
+      ...router,
+      getStateForAction(
+        ...args: Parameters<typeof router.getStateForAction>
+      ): ReturnType<typeof router.getStateForAction> {
+        received.push(args[2]);
 
-  expect(routeConfigDerivations()).toBeGreaterThan(0);
+        return router.getStateForAction(...args);
+      },
+    };
+  };
 
-  toArray.mockClear();
+  await render(
+    <BaseNavigationContainer ref={navigation}>
+      <TestNavigator router={RecordingRouter}>
+        <Screen name="Home" component={Home} />
+        <Screen name="Gated" component={Gated} />
+        <Screen
+          name="Details"
+          component={Details}
+          initialParams={{ id: 'a' }}
+        />
+      </TestNavigator>
+    </BaseNavigationContainer>
+  );
 
   await act(() => navigation.navigate('Gated'));
   await act(() => navigation.goBack());
   await act(() => navigation.navigate('Details', { id: 'c' }));
 
   expect(screen.getByText('details c')).toBeTruthy();
-  expect(navigation.getRootState()?.routeNames).toEqual([
-    'Home',
-    'Gated',
-    'Details',
-  ]);
-  expect(routeConfigDerivations()).toBe(0);
+  expect(received.length).toBeGreaterThanOrEqual(3);
+
+  // The navigator re-rendered between actions with the same screens,
+  // so the router should keep getting the same derived objects
+  const [first] = received;
+
+  for (const options of received) {
+    expect(options.routeNames).toBe(first!.routeNames);
+    expect(options.routeParamList).toBe(first!.routeParamList);
+    expect(options.routeGetIdList).toBe(first!.routeGetIdList);
+  }
 });
