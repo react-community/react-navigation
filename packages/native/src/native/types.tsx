@@ -162,6 +162,7 @@ export type SFSymbolEffectRepeat =
   | {
       /**
        * Number of times to repeat the effect.
+       * Values below 1 play the effect once.
        */
       count?: number | undefined;
       /**
