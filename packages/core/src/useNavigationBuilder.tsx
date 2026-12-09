@@ -363,11 +363,57 @@ export function useNavigationBuilder<
     ...rest
   } = options;
 
-  const routeConfigs = getRouteConfigsFromChildren<
-    State,
-    ScreenOptions,
-    EventMap
-  >(children);
+  // Only depends on `children`, so avoid deriving it again on every navigation
+  const {
+    routeConfigs,
+    routeNames,
+    screens,
+    routeKeyList,
+    routeParamList,
+    routeGetIdList,
+  } = React.useMemo(() => {
+    const routeConfigs = getRouteConfigsFromChildren<
+      State,
+      ScreenOptions,
+      EventMap
+    >(children);
+
+    const routeNames = routeConfigs.map((config) => config.props.name);
+
+    const screens: Record<
+      string,
+      ScreenConfigWithParent<State, ScreenOptions, EventMap>
+    > = {};
+
+    const routeKeyList: Record<string, (string | undefined)[]> = {};
+    const routeParamList: Record<string, object | undefined> = {};
+    const routeGetIdList: RouterConfigOptions['routeGetIdList'] = {};
+
+    for (const config of routeConfigs) {
+      const name = config.props.name;
+
+      if (name in screens) {
+        throw new Error(
+          `A navigator cannot contain multiple 'Screen' components with the same name (found duplicate screen named '${name}')`
+        );
+      }
+
+      screens[name] = config;
+      routeKeyList[name] = config.keys;
+      routeParamList[name] = config.props.initialParams;
+
+      Object.assign(routeGetIdList, { [name]: config.props.getId });
+    }
+
+    return {
+      routeConfigs,
+      routeNames,
+      screens,
+      routeKeyList,
+      routeParamList,
+      routeGetIdList,
+    };
+  }, [children]);
 
   const router = useLazyValue<Router<State, any>>(() => {
     if (
@@ -395,38 +441,10 @@ export function useNavigationBuilder<
     return original;
   });
 
-  const routeNames = routeConfigs.map((config) => config.props.name);
-
   if (!routeNames.length) {
     throw new Error(
       "Couldn't find any screens for the navigator. Have you defined any screens as its children?"
     );
-  }
-
-  const screens: Record<
-    string,
-    ScreenConfigWithParent<State, ScreenOptions, EventMap>
-  > = {};
-
-  const routeKeyList: Record<string, (string | undefined)[]> = {};
-  const routeParamList: Record<string, object | undefined> = {};
-  const routeGetIdList: RouterConfigOptions['routeGetIdList'] = {};
-
-  for (const config of routeConfigs) {
-    const name = config.props.name;
-
-    if (name in screens) {
-      throw new Error(
-        `A navigator cannot contain multiple 'Screen' components with the same name (found duplicate screen named '${name}')`
-      );
-    }
-
-    screens[name] = config;
-    routeKeyList[name] = config.keys;
-    routeParamList[name] = config.props.initialParams;
-
-    // eslint-disable-next-line @eslint-react/purity
-    Object.assign(routeGetIdList, { [name]: config.props.getId });
   }
 
   const isStateValid = React.useCallback(
