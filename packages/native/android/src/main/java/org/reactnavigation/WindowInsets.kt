@@ -42,6 +42,7 @@ internal fun resolveWindowInsets(
   var y = 0
   var isFlippedX = false
   var isFlippedY = false
+  var providerInsets: WindowInsetsPixels? = null
 
   do {
     val parent = host.parent as? View ?: break
@@ -70,9 +71,10 @@ internal fun resolveWindowInsets(
     }
 
     host = parent
-  } while (host !is OverlayInsetsProvider)
+    providerInsets = overlayInsets(host)
+  } while (providerInsets == null)
 
-  val insets = if (host is OverlayInsetsProvider) {
+  val insets = if (providerInsets != null) {
     val inherited = resolveWindowInsets(host, windowInsets, typeMask, includesCustom, ignoreVisibility).overlap
 
     // We add provider insets only for custom, so they don't affect unrelated insets
@@ -80,13 +82,11 @@ internal fun resolveWindowInsets(
     if (!includesCustom) {
       inherited
     } else {
-      val isRTL = host.layoutDirection == View.LAYOUT_DIRECTION_RTL
-
       WindowInsetsPixels(
-        top = max(PixelUtil.toPixelFromDIP(host.insetTop), inherited.top),
-        bottom = max(PixelUtil.toPixelFromDIP(host.insetBottom), inherited.bottom),
-        left = max(PixelUtil.toPixelFromDIP(if (isRTL) host.insetEnd else host.insetStart), inherited.left),
-        right = max(PixelUtil.toPixelFromDIP(if (isRTL) host.insetStart else host.insetEnd), inherited.right)
+        top = max(providerInsets.top, inherited.top),
+        bottom = max(providerInsets.bottom, inherited.bottom),
+        left = max(providerInsets.left, inherited.left),
+        right = max(providerInsets.right, inherited.right)
       )
     }
   } else {
@@ -119,5 +119,20 @@ internal fun resolveWindowInsets(
   return ResolvedWindowInsets(
     overlap = WindowInsetsPixels(top, bottom, left, right).flipped(isFlippedX, isFlippedY),
     full = insets.flipped(isFlippedX, isFlippedY)
+  )
+}
+
+private fun overlayInsets(view: View): WindowInsetsPixels? {
+  if (view !is OverlayInsetsProvider) {
+    return screensInterfaceInsets(view)
+  }
+
+  val isRTL = view.layoutDirection == View.LAYOUT_DIRECTION_RTL
+
+  return WindowInsetsPixels(
+    top = PixelUtil.toPixelFromDIP(view.insetTop),
+    bottom = PixelUtil.toPixelFromDIP(view.insetBottom),
+    left = PixelUtil.toPixelFromDIP(if (isRTL) view.insetEnd else view.insetStart),
+    right = PixelUtil.toPixelFromDIP(if (isRTL) view.insetStart else view.insetEnd)
   )
 }
