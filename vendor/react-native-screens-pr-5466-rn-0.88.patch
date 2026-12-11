@@ -1,0 +1,29 @@
+diff --git a/android/src/main/java/com/swmansion/rnscreens/react/common/ShadowStateProxy.kt b/android/src/main/java/com/swmansion/rnscreens/react/common/ShadowStateProxy.kt
+index c9efedb36..2f918b92a 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/react/common/ShadowStateProxy.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/react/common/ShadowStateProxy.kt
+@@ -55,10 +55,7 @@ internal class ShadowStateProxy(
+                 putDouble("contentOffsetX", offsetXInDp.toDouble())
+                 putDouble("contentOffsetY", offsetYInDp.toDouble())
+             }
+-        stateWrapper?.updateState(
+-            map,
+-            if (isImmediate) StateWrapper.UpdateMode.unstable_Immediate else StateWrapper.UpdateMode.Asynchronous,
+-        )
++        stateWrapper?.updateState(map)
+     }
+ 
+     companion object {
+diff --git a/android/src/main/java/com/swmansion/rnscreens/react/views/safearea/SafeAreaView.kt b/android/src/main/java/com/swmansion/rnscreens/react/views/safearea/SafeAreaView.kt
+index 7be5a0213..7d6d019ab 100644
+--- a/android/src/main/java/com/swmansion/rnscreens/react/views/safearea/SafeAreaView.kt
++++ b/android/src/main/java/com/swmansion/rnscreens/react/views/safearea/SafeAreaView.kt
+@@ -261,7 +261,7 @@ class SafeAreaView(
+             newState.putMap("insets", insets)
+             newState.putBoolean("isRTL", isRtl)
+ 
+-            stateWrapper.updateState(newState, StateWrapper.UpdateMode.unstable_Immediate)
++            stateWrapper.updateState(newState)
+         }
+     }
+ 

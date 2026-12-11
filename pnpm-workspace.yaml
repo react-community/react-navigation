@@ -7,3 +7,5 @@ allowBuilds:
   core-js: false
   esbuild: false
   unrs-resolver: false
+overrides:
+  react-native-screens: file:./vendor/react-native-screens-pr-5466.tgz

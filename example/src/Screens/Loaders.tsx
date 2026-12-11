@@ -321,7 +321,7 @@ const LoaderTabs = createBottomTabNavigator({
       screen: DinoCatalogScreen,
       layout: ({ children }) =>
         Platform.OS === 'android' ? (
-          <SafeAreaView edges={{ bottom: true }}>{children}</SafeAreaView>
+          <SafeAreaView edges={{ bottom: 'additive' }}>{children}</SafeAreaView>
         ) : (
           children
         ),
