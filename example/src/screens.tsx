@@ -14,6 +14,7 @@ import { ComponentsMaterialSymbols } from './Screens/ComponentsMaterialSymbols';
 import { ComponentsReservedRegionsView } from './Screens/ComponentsReservedRegionsView';
 import { ComponentsSFSymbols } from './Screens/ComponentsSFSymbols';
 import { ComponentsWindowInsetsView } from './Screens/ComponentsWindowInsetsView';
+import { ComponentsWindowInsetsViewScreens } from './Screens/ComponentsWindowInsetsViewScreens';
 import { DrawerMasterDetail } from './Screens/DrawerMasterDetail';
 import { LibrariesDrawerLayout } from './Screens/LibrariesDrawerLayout';
 import { LibrariesTabView } from './Screens/LibrariesTabView';
@@ -82,6 +83,7 @@ export const SCREENS = {
   ComponentsReservedRegionsView,
   ComponentsLayoutRegionView,
   ComponentsWindowInsetsView,
+  ComponentsWindowInsetsViewScreens,
   AuthFlow,
   NavigatorLayout,
   ScreenLayout,
