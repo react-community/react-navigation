@@ -40,15 +40,15 @@ jobs:
         uses: ./.github/actions/setup
 
       - name: Create app from template
-        run: npx create-expo-app@latest ../my-app --template https://github.com/react-navigation/template/tree/next --no-install
+        run: npx create-expo-app@latest my-app --template https://github.com/react-navigation/template/tree/next --no-install
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Pack packages
-        run: pnpm --recursive --filter './packages/*' pack --pack-destination "$(realpath ../my-app)/tarballs"
+        run: pnpm --recursive --filter './packages/*' pack --pack-destination "$PWD/my-app/tarballs"
 
       - name: Use packed packages
-        working-directory: ../my-app
+        working-directory: my-app
         run: |
           echo "overrides:" > pnpm-workspace.yaml
 
@@ -64,7 +64,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: my-app
-          path: ../my-app
+          path: my-app
 
   verify-android:
     needs: create-app
@@ -78,7 +78,7 @@ jobs:
       contents: read
     defaults:
       run:
-        working-directory: ../my-app
+        working-directory: my-app
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -87,7 +87,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: my-app
-          path: ../my-app
+          path: my-app
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -124,7 +124,7 @@ jobs:
         run: pnpm exec expo prebuild --platform android
 
       - name: Build Android app
-        working-directory: ../my-app/android
+        working-directory: my-app/android
         run: ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=x86_64
 
   verify-ios:
@@ -135,7 +135,7 @@ jobs:
       contents: read
     defaults:
       run:
-        working-directory: ../my-app
+        working-directory: my-app
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -144,7 +144,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: my-app
-          path: ../my-app
+          path: my-app
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
@@ -166,7 +166,7 @@ jobs:
         run: pnpm exec expo prebuild --platform ios
 
       - name: Build iOS app
-        working-directory: ../my-app/ios
+        working-directory: my-app/ios
         run: |
           xcodebuild \
             -workspace myapp.xcworkspace \
@@ -184,7 +184,7 @@ jobs:
       contents: read
     defaults:
       run:
-        working-directory: ../my-app
+        working-directory: my-app
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -193,7 +193,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           name: my-app
-          path: ../my-app
+          path: my-app
 
       - name: Setup Node.js
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
