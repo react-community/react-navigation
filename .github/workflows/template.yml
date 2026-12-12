@@ -22,10 +22,6 @@ concurrency:
   group: ${{ github.workflow_ref }}-${{ github.ref }}
   cancel-in-progress: true
 
-defaults:
-  run:
-    shell: bash
-
 jobs:
   create-app:
     runs-on: ubuntu-latest
@@ -78,6 +74,7 @@ jobs:
       contents: read
     defaults:
       run:
+        shell: bash
         working-directory: my-app
     steps:
       - name: Checkout
