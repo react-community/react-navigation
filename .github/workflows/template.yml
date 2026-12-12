@@ -1,87 +1,134 @@
 name: Verify Template
-
 on:
-  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/template.yml'
+      - '.github/actions/setup-template/**'
+      - 'packages/*/package.json'
+      - 'packages/*/android/**'
+      - 'packages/*/ios/**'
   schedule:
-    - cron: '0 0 * * *'
-  push: # remove
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+env:
+  JAVA_DISTRIBUTION: 'zulu'
+  JAVA_VERSION: '17'
+  XCODE_VERSION: '26.6'
+
+concurrency:
+  group: ${{ github.workflow_ref }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  verify-template-android:
-    runs-on: macos-latest
-
+  pack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Setup Java
-        uses: actions/setup-java@v4
+      - name: Setup
+        uses: ./.github/actions/setup
+
+      - name: Pack packages
+        run: pnpm --recursive --filter './packages/*' pack --pack-destination "$RUNNER_TEMP/tarballs"
+
+      - name: Upload packed packages
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          distribution: 'zulu'
-          java-version: '17'
+          name: tarballs
+          path: ${{ runner.temp }}/tarballs
 
-      - name: Create Expo app from template
-        run: |
-          mkdir my-app
-          cd my-app
-          npx create-expo-app@latest --template react-navigation/template --yes
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  verify-android:
+    needs: pack
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Setup template
+        uses: ./.github/actions/setup-template
+
+      - name: Setup JDK
+        uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
+        with:
+          distribution: ${{ env.JAVA_DISTRIBUTION }}
+          java-version: ${{ env.JAVA_VERSION }}
 
       - name: Run prebuild
-        working-directory: my-app
-        run: npm exec expo prebuild -- --platform android
+        working-directory: ${{ runner.temp }}/my-app
+        run: pnpm exec expo prebuild --platform android
 
       - name: Build Android app
-        working-directory: my-app/android
-        run: |
-          ./gradlew assembleDebug --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a
+        working-directory: ${{ runner.temp }}/my-app/android
+        run: ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=x86_64
 
-
-  verify-template-ios:
+  verify-ios:
+    needs: pack
     runs-on: macos-latest
-
+    timeout-minutes: 90
+    permissions:
+      contents: read
     steps:
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Create Expo app from template
-        run: |
-          mkdir my-app
-          cd my-app
-          npx create-expo-app@latest --template react-navigation/template --yes
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Setup template
+        uses: ./.github/actions/setup-template
+
+      - name: Use appropriate Xcode version
+        uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
+        with:
+          xcode-version: ${{ env.XCODE_VERSION }}
 
       - name: Run prebuild
-        working-directory: my-app
-        run: npm exec expo prebuild -- --platform ios
+        working-directory: ${{ runner.temp }}/my-app
+        run: pnpm exec expo prebuild --platform ios
 
       - name: Build iOS app
-        working-directory: my-app/ios
+        working-directory: ${{ runner.temp }}/my-app/ios
         run: |
-          xcodebuild -workspace myapp.xcworkspace -scheme myapp -configuration Debug -sdk iphonesimulator
+          xcodebuild \
+            -workspace myapp.xcworkspace \
+            -scheme myapp \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO
 
-
-  verify-template-web:
+  verify-web:
+    needs: pack
     runs-on: ubuntu-latest
-
+    timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Create Expo app from template
-        run: |
-          mkdir my-app
-          cd my-app
-          npx create-expo-app@latest --template react-navigation/template --yes
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Setup template
+        uses: ./.github/actions/setup-template
 
       - name: Verify types
-        working-directory: my-app
-        run: npm exec tsc
+        working-directory: ${{ runner.temp }}/my-app
+        run: pnpm exec tsc
 
       - name: Build web app
-        working-directory: my-app
-        run: npm exec expo export -- --platform web
+        working-directory: ${{ runner.temp }}/my-app
+        run: pnpm exec expo export --platform web
