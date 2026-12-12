@@ -74,19 +74,26 @@ tasks.register('copyMaterialFonts', Copy) {
     fontsConfig = materialSymbolsConfig?.get("fonts")
   }
 
-  def packageDir = projectDir.canonicalFile.parentFile
+  def packageDir = projectDir.toPath().toRealPath().toFile().parentFile
   def materialSymbolsDir = [
     new File(packageDir, "node_modules/@react-navigation/material-symbols"),
     new File(packageDir.parentFile.parentFile, "@react-navigation/material-symbols")
   ].find { it.exists() }
 
   if (materialSymbolsDir == null) {
-    materialSymbolsDir = new File(
-      providers.exec {
-        workingDir(projectDir)
-        commandLine("node", "--print", "require.resolve('@react-navigation/material-symbols/package.json')")
-      }.standardOutput.asText.get().trim()
-    ).getParentFile()
+    def resolveOutput = providers.exec {
+      workingDir(packageDir)
+      commandLine("node", "--print", "require.resolve('@react-navigation/material-symbols/package.json')")
+      ignoreExitValue = true
+    }
+
+    if (resolveOutput.result.get().exitValue != 0) {
+      throw new GradleException(
+        resolveOutput.standardError.asText.get().trim()
+      )
+    }
+
+    materialSymbolsDir = new File(resolveOutput.standardOutput.asText.get().trim()).getParentFile()
   }
 
   def assetsFontsDir = new File(materialSymbolsDir, "assets/fonts")
