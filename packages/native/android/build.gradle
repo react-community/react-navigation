@@ -74,17 +74,33 @@ tasks.register('copyMaterialFonts', Copy) {
     fontsConfig = materialSymbolsConfig?.get("fonts")
   }
 
-  def packageDir = projectDir.canonicalFile.parentFile
+  def realProjectDir
+  try {
+    realProjectDir = projectDir.toPath().toRealPath().toFile()
+  } catch (IOException ignored) {
+    realProjectDir = projectDir.canonicalFile
+  }
+
+  def packageDir = realProjectDir.parentFile
   def materialSymbolsDir = [
     new File(packageDir, "node_modules/@react-navigation/material-symbols"),
-    new File(packageDir.parentFile.parentFile, "@react-navigation/material-symbols")
-  ].find { it.exists() }
+    packageDir.parentFile?.parentFile ? new File(packageDir.parentFile.parentFile, "@react-navigation/material-symbols") : null
+  ].find { it?.exists() }
 
   if (materialSymbolsDir == null) {
+    def resolveScript = [
+      "const fs = require('fs');",
+      "const path = require('path');",
+      "const { createRequire } = require('module');",
+      "let dir = process.cwd();",
+      "try { dir = fs.realpathSync.native(dir); } catch (e) { try { dir = fs.realpathSync(dir); } catch (e2) {} }",
+      "createRequire(path.join(dir, 'package.json')).resolve('@react-navigation/material-symbols/package.json')"
+    ].join(" ")
+
     materialSymbolsDir = new File(
       providers.exec {
-        workingDir(projectDir)
-        commandLine("node", "--print", "require.resolve('@react-navigation/material-symbols/package.json')")
+        workingDir(packageDir)
+        commandLine("node", "--print", resolveScript)
       }.standardOutput.asText.get().trim()
     ).getParentFile()
   }
