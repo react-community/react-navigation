@@ -5,7 +5,6 @@ on:
       - main
     paths:
       - '.github/workflows/template.yml'
-      - '.github/actions/setup-template/**'
       - 'packages/*/package.json'
       - 'packages/*/android/**'
       - 'packages/*/ios/**'
@@ -17,6 +16,7 @@ env:
   JAVA_DISTRIBUTION: 'zulu'
   JAVA_VERSION: '17'
   XCODE_VERSION: '26.6'
+  PNPM_CONFIG_MINIMUM_RELEASE_AGE: 0
 
 concurrency:
   group: ${{ github.workflow_ref }}-${{ github.ref }}
@@ -27,7 +27,7 @@ defaults:
     shell: bash
 
 jobs:
-  pack:
+  create-app:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -39,17 +39,35 @@ jobs:
       - name: Setup
         uses: ./.github/actions/setup
 
-      - name: Pack packages
-        run: pnpm --recursive --filter './packages/*' pack --pack-destination "$RUNNER_TEMP/tarballs"
+      - name: Create app from template
+        run: npx create-expo-app@latest ../my-app --template https://github.com/react-navigation/template/tree/next --no-install
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Upload packed packages
+      - name: Pack packages
+        run: pnpm --recursive --filter './packages/*' pack --pack-destination "$(realpath ../my-app)/tarballs"
+
+      - name: Use packed packages
+        working-directory: ../my-app
+        run: |
+          echo "overrides:" > pnpm-workspace.yaml
+
+          for file in tarballs/*.tgz; do
+            name=$(tar -xOzf "$file" package/package.json | node -p "JSON.parse(require('fs').readFileSync(0)).name")
+
+            echo "  '$name': 'file:./$file'" >> pnpm-workspace.yaml
+          done
+
+          cat pnpm-workspace.yaml
+
+      - name: Upload app
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: tarballs
-          path: ${{ runner.temp }}/tarballs
+          name: my-app
+          path: ../my-app
 
   verify-android:
-    needs: pack
+    needs: create-app
     strategy:
       fail-fast: false
       matrix:
@@ -58,12 +76,26 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
+    defaults:
+      run:
+        working-directory: ../my-app
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Setup template
-        uses: ./.github/actions/setup-template
+      - name: Download app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: my-app
+          path: ../my-app
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
 
       - name: Setup JDK
         uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad
@@ -85,38 +117,56 @@ jobs:
           mkdir -p ~/.gradle
           echo "android.cmakeVersion=3.31.6" >> ~/.gradle/gradle.properties
 
+      - name: Install dependencies
+        run: pnpm install
+
       - name: Run prebuild
-        working-directory: ${{ runner.temp }}/my-app
         run: pnpm exec expo prebuild --platform android
 
       - name: Build Android app
-        working-directory: ${{ runner.temp }}/my-app/android
+        working-directory: ../my-app/android
         run: ./gradlew assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=x86_64
 
   verify-ios:
-    needs: pack
+    needs: create-app
     runs-on: macos-latest
     timeout-minutes: 90
     permissions:
       contents: read
+    defaults:
+      run:
+        working-directory: ../my-app
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Setup template
-        uses: ./.github/actions/setup-template
+      - name: Download app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: my-app
+          path: ../my-app
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
 
       - name: Use appropriate Xcode version
         uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90
         with:
           xcode-version: ${{ env.XCODE_VERSION }}
 
+      - name: Install dependencies
+        run: pnpm install
+
       - name: Run prebuild
-        working-directory: ${{ runner.temp }}/my-app
         run: pnpm exec expo prebuild --platform ios
 
       - name: Build iOS app
-        working-directory: ${{ runner.temp }}/my-app/ios
+        working-directory: ../my-app/ios
         run: |
           xcodebuild \
             -workspace myapp.xcworkspace \
@@ -127,22 +177,37 @@ jobs:
             CODE_SIGNING_ALLOWED=NO
 
   verify-web:
-    needs: pack
+    needs: create-app
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
+    defaults:
+      run:
+        working-directory: ../my-app
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Setup template
-        uses: ./.github/actions/setup-template
+      - name: Download app
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: my-app
+          path: ../my-app
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+
+      - name: Install dependencies
+        run: pnpm install
 
       - name: Verify types
-        working-directory: ${{ runner.temp }}/my-app
         run: pnpm exec tsc
 
       - name: Build web app
-        working-directory: ${{ runner.temp }}/my-app
         run: pnpm exec expo export --platform web
