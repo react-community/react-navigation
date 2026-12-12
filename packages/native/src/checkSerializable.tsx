@@ -1,3 +1,7 @@
+import type { PathConfigMap } from '@react-navigation/core';
+
+import { isPlainObject, isRecord, mapStateParams } from './mapStateParams';
+
 type Success = { serializable: true };
 
 type Failure = {
@@ -9,16 +13,6 @@ type Failure = {
 type Result = Success | Failure;
 
 const SERIALIZABLE: Success = { serializable: true };
-
-const isPlainObject = (o: object): o is Record<string, unknown> => {
-  const prototype = Object.getPrototypeOf(o);
-
-  return (
-    prototype === null ||
-    prototype === Object.prototype ||
-    Object.getPrototypeOf(prototype) === null
-  );
-};
 
 const isSerializablePrimitive = (o: unknown) =>
   typeof o === 'boolean' ||
@@ -233,8 +227,25 @@ const checkValue = (o: unknown, ancestors: object[]): Failure | undefined => {
   return undefined;
 };
 
-export function checkSerializable(o: unknown): Result {
-  const result = checkValue(o, []);
+export function checkSerializable(
+  o: unknown,
+  config?: { screens?: PathConfigMap<{}> | undefined }
+): Result {
+  // Param values with a custom `stringify` in the linking config
+  // are excluded from the check as serialization is user-defined
+  const value = mapStateParams(o, config?.screens, (params, { stringify }) => {
+    if (!isRecord(stringify)) {
+      return;
+    }
+
+    for (const key of Object.keys(stringify)) {
+      if (typeof stringify[key] === 'function' && Object.hasOwn(params, key)) {
+        params[key] = null;
+      }
+    }
+  });
+
+  const result = checkValue(value, []);
 
   if (!result) {
     return SERIALIZABLE;
